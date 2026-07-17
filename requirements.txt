@@ -1,7 +1,6 @@
 coolname
 datasets
 einops
-flash_attn_3
 hydra-core
 lm-eval[hf,vllm]
 math-verify

@@ -102,12 +102,10 @@ def _sample(logits: Tensor, temp: float) -> Tensor:
     return _sample_gumbel(logits, torch.tensor(temp, dtype=torch.float32))
 
 
-@torch.compile(fullgraph=True)
 def _prefill(model: nn.Module, carry: Carry, inputs: Tensor, cache: Any) -> Tensor:
     return model(carry=carry, batch={"inputs": inputs.unsqueeze(0), "position_ids": torch.arange(inputs.shape[0]), "cache": cache, "cache_lengths": 0})[-1][..., -1, :]
 
 
-@torch.compile(dynamic=False, fullgraph=True)
 def _batched_decode(model: nn.Module, carry: Carry, inputs: Tensor, cache: Any, cache_lengths: Tensor) -> Tensor:
     return model(carry=carry, batch={"inputs": inputs.unsqueeze(-1), "position_ids": cache_lengths.unsqueeze(-1), "cache": cache, "cache_lengths": cache_lengths})[-1][..., -1, :]
 

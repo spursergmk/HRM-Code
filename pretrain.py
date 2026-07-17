@@ -2,6 +2,7 @@ from typing import Optional
 from dataclasses import dataclass
 from pathlib import Path
 from glob import glob
+import json
 import math
 import os
 import yaml
@@ -72,11 +73,18 @@ class PretrainConfig(pydantic.BaseModel):
     resume_from: Optional[str] = None
     resume_epoch: Optional[int] = None
     weights_only_resume_from_ema: bool = False  # Swap EMA into model + reset optim
+    hf_weights_from: Optional[str] = None  # Transformers model.safetensors directory/file
 
     # Extras
     seed: int = 0
     checkpoint_interval: int = 1
+    save_checkpoint: bool = True
     log_interval: int = 5
+    micro_batch_size: Optional[int] = None  # Tokens per rank and forward/backward
+    max_steps: Optional[int] = None  # Optimizer steps; useful for smoke tests
+    eval_only: bool = False
+    eval_steps: Optional[int] = None  # Fixed number of packed validation batches
+    metrics_output: Optional[str] = None
 
 
 @dataclass
@@ -88,6 +96,37 @@ class TrainState:
 
     step: int
     total_steps: int
+    stop_steps: int
+    grad_accum_steps: int
+
+
+def _native_key_from_hf(key: str) -> str:
+    """Map the public Transformers checkpoint back to this repository's keys."""
+    key = key.replace("model.H_module.layers.", "model.H_level.core.layers.")
+    key = key.replace("model.L_module.layers.", "model.L_level.core.layers.")
+    key = key.replace("model.z_L_init", "model.zL_init")
+    return "embed_tokens.embedding_weight" if key == "model.embed_tokens.weight" else key
+
+
+def load_hf_weights_before_fsdp(model: nn.Module, source: str):
+    """Load the official HF safetensors checkpoint before FSDP wrapping."""
+    from safetensors.torch import load_file
+
+    source_path = Path(source)
+    weights_path = source_path / "model.safetensors" if source_path.is_dir() else source_path
+    if not weights_path.is_file():
+        raise FileNotFoundError(f"HF weights not found: {weights_path}")
+    print(f"[HF weights] Loading {weights_path}")
+    hf_state = load_file(str(weights_path), device="cuda")
+    native_state = {_native_key_from_hf(key): value for key, value in hf_state.items()}
+    missing, unexpected = model.load_state_dict(native_state, strict=False)
+    # RoPE caches are non-persistent and therefore are not expected in either state dict.
+    if missing or unexpected:
+        raise RuntimeError(
+            "HF checkpoint does not exactly match the native model. "
+            f"Missing keys: {missing}; unexpected keys: {unexpected}"
+        )
+    print(f"[HF weights] Loaded {len(native_state)} tensors")
 
 
 def create_dataloader(config: PretrainConfig, local_batch_size: int, drop_last_batch: bool, rank: int, world_size: int):
@@ -142,6 +181,9 @@ def create_model_and_carry(config: PretrainConfig, train_metadata: V1DatasetMeta
         # Attach loss head
         model = head_cls(model, model_cfg)
 
+        if config.hf_weights_from is not None:
+            load_hf_weights_before_fsdp(model, config.hf_weights_from)
+
     # ----FSDP----
     # Broadcast buffers
     for buffer in model.buffers():
@@ -166,7 +208,16 @@ def create_model_and_carry(config: PretrainConfig, train_metadata: V1DatasetMeta
 
 def init_train(config: PretrainConfig, rank: int, world_size: int):
     assert config.global_batch_size % world_size == 0, f"Global batch size {config.global_batch_size} must be divisible by world size {world_size}."
-    local_batch_size = config.global_batch_size // world_size
+    if config.resume_from is not None and config.hf_weights_from is not None:
+        raise ValueError("Set only one of resume_from and hf_weights_from")
+    local_batch_size = config.micro_batch_size or (config.global_batch_size // world_size)
+    tokens_per_micro_step = local_batch_size * world_size
+    if config.global_batch_size % tokens_per_micro_step != 0:
+        raise ValueError(
+            f"global_batch_size={config.global_batch_size} must be divisible by "
+            f"micro_batch_size*world_size={tokens_per_micro_step}"
+        )
+    grad_accum_steps = config.global_batch_size // tokens_per_micro_step
 
     # Dataset
     train_loader, train_metadata = create_dataloader(config, local_batch_size, drop_last_batch=True,  rank=rank, world_size=world_size)
@@ -177,13 +228,15 @@ def init_train(config: PretrainConfig, rank: int, world_size: int):
     # Train state
     # Estimated total training steps
     total_steps = int(config.epochs * train_metadata.total_length // config.global_batch_size)
+    stop_steps = min(total_steps, config.max_steps) if config.max_steps is not None else total_steps
     train_state = TrainState(
         model=model,
         carry=carry,
         optim=optim,
-        
         step=0,
-        total_steps=total_steps
+        total_steps=total_steps,
+        stop_steps=stop_steps,
+        grad_accum_steps=grad_accum_steps,
     )
     return train_state, train_loader, train_metadata
 
@@ -193,7 +246,8 @@ def update_lr(config: PretrainConfig, train_state: TrainState) -> float:
     if train_state.step < config.lr_warmup_steps:
         lr = config.lr * min(1.0, train_state.step / config.lr_warmup_steps)
     else:
-        progress = (train_state.step - config.lr_warmup_steps) / (train_state.total_steps - config.lr_warmup_steps)
+        schedule_span = max(1, train_state.total_steps - config.lr_warmup_steps)
+        progress = (train_state.step - config.lr_warmup_steps) / schedule_span
         lr = config.lr * (config.lr_min_ratio + max(0.0, (1 - config.lr_min_ratio) * 0.5 * (1.0 + math.cos(math.pi * progress))))
 
     tensor_lr = torch.tensor(lr, dtype=torch.get_default_dtype(), device="cpu")
@@ -203,13 +257,16 @@ def update_lr(config: PretrainConfig, train_state: TrainState) -> float:
     return lr
 
 
-@torch.compile(dynamic=False)
-def train_batch(train_state: TrainState, batch: dict[str, Tensor], **kwargs):
+def train_micro_batch(train_state: TrainState, batch: dict[str, Tensor], loss_scale: float, **kwargs):
     train_state.carry, loss, metrics = train_state.model(batch=batch, carry=train_state.carry, **kwargs)
-    loss.backward()
+    (loss * loss_scale).backward()
+
+    return metrics
+
+
+def train_optimizer_step(train_state: TrainState):
     train_state.optim.step()
     train_state.optim.zero_grad()
-    return metrics
 
 
 @torch.inference_mode()
@@ -222,6 +279,47 @@ def reduce_metrics(local_metrics: dict[str, Tensor], prefix: str):
     metrics, metrics_div = metric_values.chunk(2, dim=-1)
     metrics = (metrics / metrics_div).cpu().numpy().tolist()
     return {prefix + name: metrics[idx] for idx, name in enumerate(metric_keys)}
+
+
+@torch.inference_mode()
+def evaluate_fixed_batches(
+    config: PretrainConfig,
+    train_state: TrainState,
+    data_loader: DataLoader,
+    rank: int,
+):
+    """Evaluate a deterministic prefix of a prepared held-out dataset."""
+    train_state.model.eval()
+    accumulated_metrics = None
+    evaluated_batches = 0
+    for batch, batch_info in data_loader:
+        if config.eval_steps is not None and evaluated_batches >= config.eval_steps:
+            break
+        train_state.carry, _, metrics = train_state.model(
+            batch=batch | {k: wrap_tensor(torch.tensor(v, device="cpu")) for k, v in batch_info.items()},
+            carry=train_state.carry,
+            **train_state.model.compute_train_extra_args(train_state),  # pyright: ignore[reportCallIssue]
+        )
+        if accumulated_metrics is None:
+            accumulated_metrics = metrics
+        else:
+            accumulated_metrics = {
+                key: (accumulated_metrics[key][0] + value[0], accumulated_metrics[key][1] + value[1])
+                for key, value in metrics.items()
+            }
+        evaluated_batches += 1
+
+    if accumulated_metrics is None:
+        raise RuntimeError("Validation dataset yielded no complete packed batches")
+    reduced = reduce_metrics(accumulated_metrics, prefix="eval/")
+    if rank == 0:
+        result = {"evaluated_batches": evaluated_batches, **reduced}
+        rendered = json.dumps(result, indent=2, sort_keys=True)
+        print(rendered)
+        if config.metrics_output is not None:
+            output = Path(config.metrics_output)
+            output.parent.mkdir(parents=True, exist_ok=True)
+            output.write_text(rendered + "\n")
 
 
 def load_checkpoint(config: PretrainConfig, train_state: TrainState):
@@ -339,10 +437,16 @@ def launch(hydra_config: DictConfig):
     train_state, train_loader, train_metadata = init_train(config, rank=RANK, world_size=WORLD_SIZE)
     load_checkpoint(config, train_state)
 
+    if config.eval_only:
+        evaluate_fixed_batches(config, train_state, train_loader, rank=RANK)
+        if dist.is_initialized():
+            dist.destroy_process_group()
+        return
+
     # Progress bar and logger
     progress_bar = None
     if RANK == 0:
-        progress_bar = tqdm.tqdm(total=train_state.total_steps)
+        progress_bar = tqdm.tqdm(total=train_state.stop_steps)
 
         wandb.init(project=config.project_name, name=config.run_name, config=config.model_dump() | {"train_metadata": train_metadata.model_dump()},
                    settings=wandb.Settings(_disable_stats=True))  # type: ignore
@@ -350,37 +454,78 @@ def launch(hydra_config: DictConfig):
         save_code_and_config(config, train_metadata)
 
     # Training Loop
+    stop_training = False
     for epoch in range(1, config.epochs + 1):
         print (f"[Rank {RANK}, World Size {WORLD_SIZE}]: Epoch {epoch}")
 
         # ############ Train Iter
         train_state.model.train()
+        accumulated_metrics = None
+        accumulation_index = 0
+        lr = 0.0
+        train_extra_args = {}
         for batch, batch_info in train_loader:
-            train_state.step += 1            
-            lr = update_lr(config, train_state)
-            # Extra train arguments (such as BP warmup etc.)
-            train_extra_args = train_state.model.compute_train_extra_args(train_state)  # pyright: ignore[reportCallIssue]
-            
-            metrics = train_batch(train_state, batch | {k: wrap_tensor(torch.tensor(v, device="cpu")) for k, v in batch_info.items()}, **train_extra_args)
+            if accumulation_index == 0:
+                if train_state.step >= train_state.stop_steps:
+                    stop_training = True
+                    break
+                train_state.step += 1
+                lr = update_lr(config, train_state)
+                train_extra_args = train_state.model.compute_train_extra_args(train_state)  # pyright: ignore[reportCallIssue]
 
-            if train_state.step % config.log_interval == 0:
-                metrics = reduce_metrics(metrics, prefix="train/")
-                if RANK == 0:
-                    progress_bar.update(train_state.step - progress_bar.n)  # type: ignore
-                    wandb.log(metrics | train_extra_args | {"train/lr": lr}, step=train_state.step)
+            metrics = train_micro_batch(
+                train_state,
+                batch | {k: wrap_tensor(torch.tensor(v, device="cpu")) for k, v in batch_info.items()},
+                loss_scale=1.0 / train_state.grad_accum_steps,
+                **train_extra_args,
+            )
+            if accumulated_metrics is None:
+                accumulated_metrics = metrics
+            else:
+                accumulated_metrics = {
+                    key: (accumulated_metrics[key][0] + value[0], accumulated_metrics[key][1] + value[1])
+                    for key, value in metrics.items()
+                }
+            accumulation_index += 1
 
-            del metrics
+            if accumulation_index == train_state.grad_accum_steps:
+                train_optimizer_step(train_state)
+                if train_state.step % config.log_interval == 0:
+                    assert accumulated_metrics is not None
+                    reduced_metrics = reduce_metrics(accumulated_metrics, prefix="train/")
+                    if RANK == 0:
+                        progress_bar.update(train_state.step - progress_bar.n)  # type: ignore
+                        wandb.log(reduced_metrics | train_extra_args | {"train/lr": lr}, step=train_state.step)
+                accumulated_metrics = None
+                accumulation_index = 0
+
+            if train_state.step >= train_state.stop_steps and accumulation_index == 0:
+                stop_training = True
+                break
+
+        # Do not carry a partial accumulation across epoch boundaries.
+        if accumulation_index:
+            train_state.optim.zero_grad()
+            train_state.step -= 1
+            if RANK == 0:
+                print(f"[Train] Dropped {accumulation_index} incomplete accumulation micro-batches at epoch end")
+
+        if stop_training:
+            print(f"[Rank {RANK}] Reached optimizer step limit {train_state.stop_steps}")
 
         ############ EVAL STACK: TBD TODO
 
         ############ Checkpointing
-        if (epoch % config.checkpoint_interval == 0) or (epoch == config.epochs):
+        if config.save_checkpoint and ((epoch % config.checkpoint_interval == 0) or (epoch == config.epochs)):
             if config.checkpoint_path is not None:
                 # Save checkpoint
                 dcp.save({"model": train_state.model.state_dict(), "optim": get_optimizer_state_dict(train_state.model, train_state.optim)},  # pyright: ignore[reportPrivateImportUsage]
                          checkpoint_id=os.path.join(config.checkpoint_path, f"fsdp2_epoch_{epoch}"))
                 # Save carry on all ranks
                 torch.save(train_state.carry, os.path.join(config.checkpoint_path, f"carry_epoch_{epoch}.{RANK}.pt"))
+
+        if stop_training:
+            break
 
     # finalize
     if dist.is_initialized():

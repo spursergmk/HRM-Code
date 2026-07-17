@@ -1,0 +1,38 @@
+defaults:
+  - arch/net@arch: hrm
+  - arch/size@arch: XL
+  - data: sft
+  - _self_
+
+hydra:
+  output_subdir: null
+
+# Required CLI overrides:
+#   data.path=/path/to/hrm_binary_data
+#   hf_weights_from=/path/to/HRM-Text-1B
+#   checkpoint_path=/path/to/output
+hf_weights_from: ???
+
+# Effective optimizer batch and per-forward tokens on one GPU.
+global_batch_size: 32768
+micro_batch_size: 4096
+epochs: 1
+checkpoint_interval: 1
+
+lr: 2.0e-5
+lr_min_ratio: 0.1
+lr_warmup_steps: 50
+
+arch:
+  bp_warmup_ratio: 0.0
+  bp_min_steps: 2
+  bp_max_steps: 2
+
+weight_decay: 0.1
+beta1: 0.9
+beta2: 0.95
+
+# Disable EMA for the first single-GPU experiment to reduce memory/checkpoint size.
+ema: null
+
+log_interval: 5

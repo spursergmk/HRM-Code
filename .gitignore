@@ -149,6 +149,13 @@ venv.bak/
 
 # mkdocs documentation
 /site
+/tmp/pdfs/
+/output/pdf/*.aux
+/output/pdf/*.fdb_latexmk
+/output/pdf/*.fls
+/output/pdf/*.log
+/output/pdf/*.out
+/output/pdf/*.toc
 
 # mypy
 .mypy_cache/

@@ -96,8 +96,8 @@ def main():
         inst_ids = tok.encode(r["instruction"], add_special_tokens=False).ids
         resp_ids = tok.encode(r["response"], add_special_tokens=False).ids
 
-        # Empty-response samples produce seqlens_o == 0 at runtime; a packed batch of
-        # only such samples crashes FA3 backward. Drop them at prep time.
+        # Empty-response samples produce a zero-length causal region and no useful
+        # language-model target. Drop them at prep time.
         if not resp_ids:
             skipped_empty += 1
             continue

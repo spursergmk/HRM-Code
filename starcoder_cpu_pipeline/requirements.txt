@@ -1,0 +1,7 @@
+huggingface-hub>=0.34,<2
+numpy>=2.0,<3
+pyarrow>=18,<23
+PyYAML>=6,<7
+tokenizers>=0.21,<1
+tqdm>=4.66,<5
+pytest>=8,<10

@@ -1,0 +1,623 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=25mm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+\usepackage{url}
+
+\definecolor{accent}{HTML}{22577A}
+\definecolor{lightaccent}{HTML}{EAF3F8}
+\definecolor{codebg}{HTML}{F6F8FA}
+\definecolor{codegray}{HTML}{59636E}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=accent,
+  urlcolor=accent,
+  citecolor=accent,
+  pdftitle={HRM-Code Project Review},
+  pdfsubject={Continuation pretraining of HRM-Text on StarCoderData}
+}
+
+\lstset{
+  basicstyle=\ttfamily\small,
+  backgroundcolor=\color{codebg},
+  frame=single,
+  rulecolor=\color{lightaccent},
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  keywordstyle=\color{accent}\bfseries,
+  commentstyle=\color{codegray},
+  xleftmargin=4pt,
+  xrightmargin=4pt,
+  aboveskip=8pt,
+  belowskip=8pt
+}
+
+\setlist[itemize]{leftmargin=1.5em,itemsep=3pt,topsep=4pt}
+\setlist[enumerate]{leftmargin=1.7em,itemsep=3pt,topsep=4pt}
+\renewcommand{\arraystretch}{1.15}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\textcolor{codegray}{HRM-Code Project Review}}
+\fancyhead[R]{\textcolor{codegray}{July 2026}}
+\fancyfoot[C]{\thepage}
+\setlength{\headheight}{14pt}
+
+\newcommand{\metric}[1]{\textbf{#1}}
+\newcommand{\pathcode}[1]{\texttt{#1}}
+
+\begin{document}
+\pagenumbering{roman}
+\hypersetup{pageanchor=false}
+
+\begin{titlepage}
+  \centering
+  \vspace*{24mm}
+  {\color{accent}\rule{\textwidth}{1.2pt}}\\[14mm]
+  {\Huge\bfseries HRM-Code\\[3mm]}
+  {\LARGE Continuation Pretraining of HRM-Text for Code Modeling\\[10mm]}
+  {\Large Project Review}\\[14mm]
+  {\color{accent}\rule{\textwidth}{1.2pt}}\\[20mm]
+
+  \begin{minipage}{0.82\textwidth}
+    \large
+    This report reviews the design, implementation, data pipeline, environment,
+    experiments, current evidence, limitations, and planned research direction
+    of a single-GPU HRM-Code continuation-pretraining project.
+  \end{minipage}
+
+  \vfill
+  {\large Prepared for academic project review}\\[4mm]
+  {\large July 18, 2026}
+\end{titlepage}
+\hypersetup{pageanchor=true}
+
+\tableofcontents
+\clearpage
+\pagenumbering{arabic}
+
+\section{Executive Summary}
+
+This project investigates whether the 1.18B-parameter HRM-Text model can be
+adapted into a useful code model through continuation pretraining on a selected
+StarCoderData corpus. The work was constrained by a MacBook Air with less than
+100 GB of free storage, an AutoDL CPU instance with only 50 GB of local disk, and
+a single AutoDL NVIDIA RTX PRO 6000 Blackwell GPU. An 8 TB private Aliyun Drive
+account therefore became the durable data layer between temporary compute
+instances.
+
+The project delivered four engineering outcomes. First, it established a
+streaming and resumable data path that avoids storing the full corpus on the
+laptop or CPU instance. Second, it replaced the original FlashAttention 3
+PrefixLM implementation with a pure PyTorch scaled dot-product attention (SDPA)
+backend, eliminating fragile GitHub submodule builds and Hopper-specific
+assumptions. Third, it extended the training program to initialize from the
+public Hugging Face checkpoint, support token micro-batches and gradient
+accumulation, run bounded smoke tests, and save FSDP2 checkpoints. Fourth, it
+constructed a deterministic held-out comparison between the original and
+continued checkpoints.
+
+The pilot prepared 151,642,367 tokens from 97,580 training files and ran 100
+optimizer steps on one RTX PRO 6000. The reported training end point had loss
+1.60564 and token accuracy 0.70795. On an identical held-out 10-batch proxy, the
+W\&B last-batch summary improved from loss 4.22902 and accuracy 0.38390 for the
+base model to loss 2.46446 and accuracy 0.55728 for the 100-step model. This is a
+strong early indication that the model learned transferable code statistics,
+but it is not yet evidence of executable-code correctness or issue-resolution
+ability. The repository now includes an aggregate, evaluation-only metric path
+for future comparisons.
+
+\section{Research Objective and Practical Constraints}
+
+The central research question is:
+
+\begin{quote}
+Can hierarchical recurrent computation provide a useful quality or efficiency
+advantage over a conventional Transformer when both models have approximately
+the same parameter count and are trained on the same code data under the same
+token and compute budget?
+\end{quote}
+
+The current phase addresses the prerequisite engineering question: can an
+HRM-Text checkpoint be continued on code reliably using accessible hardware?
+The main constraints were:
+
+\begin{itemize}
+  \item \textbf{Local storage:} the MacBook Air could not hold or process the
+  StarCoderData corpus.
+  \item \textbf{CPU-instance storage:} the 50 GB AutoDL disk could not retain a
+  complete raw download and all intermediate products.
+  \item \textbf{Single GPU:} training had to fit within approximately 95 GiB of
+  VRAM and use gradient accumulation to reproduce a larger effective token batch.
+  \item \textbf{Network reliability:} GitHub submodule downloads repeatedly
+  timed out, making source builds of FlashAttention 3 impractical.
+  \item \textbf{Data governance:} the selected data view ultimately reported
+  unknown license metadata for every record, limiting the pilot to private
+  research use.
+\end{itemize}
+
+These constraints directly shaped the storage topology, attention backend, data
+format, launch method, and interpretation of results.
+
+\section{System Architecture}
+
+\subsection{Storage and compute topology}
+
+The system separates durable storage from compute:
+
+\begin{center}
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.22\textwidth} X}
+\toprule
+Component & Responsibility \\
+\midrule
+MacBook Air & Source editing, Git, small reports, manifests, and SSH control; no corpus processing. \\
+AutoDL CPU instance & Streaming acquisition, filtering, exact deduplication, deterministic repository splitting, and bounded Parquet output. \\
+Aliyun Drive (8 TB) & Private durable archive for raw or cleaned shards, prepared datasets, reports, and selected checkpoints. \\
+AutoDL GPU instance & Exact tokenization, integrity checks, BF16 SDPA validation, continuation pretraining, checkpointing, and held-out comparison. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+The logical data lake is divided into administration, raw, clean, ready, model,
+and checkpoint areas:
+
+\begin{lstlisting}
+HRM-Code/
+|-- 00_admin/       # revision, configs, reports, hashes
+|-- 01_raw/         # optional raw archive
+|-- 02_clean/       # clean bounded Parquet shards
+|-- 03_ready/       # tokens.npy, metadata, epoch indices
+|-- models/         # HRM-Text-1B checkpoint and tokenizer
+`-- checkpoints/    # FSDP2 checkpoints and metrics
+\end{lstlisting}
+
+Completed shards are uploaded from AutoPanel to Aliyun Drive. The GPU instance
+downloads only the selected clean data and model. This design keeps local disk
+usage bounded by the active shard set rather than total corpus size.
+
+\subsection{Data flow}
+
+The implemented data path is:
+
+\begin{enumerate}
+  \item Stream a named StarCoderData language subset at a pinned revision.
+  \item Normalize text and reject generated, dependency, oversized, suspicious,
+  or empty content.
+  \item Perform global exact normalized-content deduplication through SQLite.
+  \item Assign train, validation, and test splits by a stable repository hash to
+  prevent file-level leakage across the split boundary.
+  \item Write bounded compressed Parquet shards with content hashes and metadata.
+  \item Transfer the clean data through private Aliyun Drive storage.
+  \item Construct PrefixLM completion examples and tokenize with the original
+  HRM-Text tokenizer, not a StarCoder tokenizer.
+  \item Write the V1 binary representation used by the existing packed loader.
+  \item Validate token/index bounds before training.
+\end{enumerate}
+
+\section{Data Acquisition and Processing}
+
+\subsection{Streaming acquisition}
+
+The small-disk path uses Hugging Face streaming and a per-language target quota.
+The essential command is:
+
+\begin{lstlisting}[language=bash]
+python scripts/starcoder_pipeline/stream_clean.py \
+  --language python \
+  --revision '<PINNED_REVISION>' \
+  --output "$CLEAN/language=python" \
+  --state-db "$ADMIN/dedup.sqlite3" \
+  --target-tokens 30000000 \
+  --shard-mb 512
+\end{lstlisting}
+
+The pilot combined 13 language directories: C, C++, C\#, Go, Java, JavaScript,
+PHP, Python, Ruby, Rust, Shell, SQL, and TypeScript. Token quotas during streaming
+were estimated from UTF-8 byte counts; exact counts were produced only after
+encoding with the HRM tokenizer.
+
+\subsection{Filtering and split logic}
+
+The cleaner rejects common dependency/build paths, generated minified artifacts,
+extreme line lengths, suspected base64-heavy content, and secret-like strings.
+It stores normalized and raw content hashes. Repository names, rather than files,
+determine the held-out split, which reduces direct repository leakage.
+
+The observed split was:
+
+\begin{center}
+\begin{tabular}{lrr}
+\toprule
+Split & Files & Share \\
+\midrule
+Train & 97,580 & 99.60\% \\
+Validation & 211 & 0.22\% \\
+Test & 185 & 0.19\% \\
+\midrule
+Total & 97,976 & 100.00\% \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{License audit and limitation}
+
+The license-frequency audit returned `unknown' for all 97,976 records. The
+conversion program correctly rejected all samples under its default allowlist.
+For the private engineering pilot, conversion was deliberately rerun with
+\pathcode{--licenses unknown}. This decision is recorded as a limitation, not a
+recommended production setting. Any distributable checkpoint must be rebuilt
+from data with reliable license metadata and explicit license approval.
+
+\subsection{PrefixLM example construction}
+
+Each clean source file is divided into one or more context-limited completion
+examples. The instruction contains language, repository, path, and optional
+previous-code context. The response contains the code continuation and HRM end
+token. Stored examples remain below the 4,097-token storage context so that the
+autoregressive input shift produces a maximum runtime sequence length of 4,096.
+
+The resulting pilot dataset was:
+
+\begin{center}
+\begin{tabular}{lr}
+\toprule
+Statistic & Value \\
+\midrule
+Source files accepted & 97,580 \\
+Prepared examples & 113,736 \\
+Exact stored tokens & 151,642,367 \\
+Maximum sample tokens & 4,096 \\
+Mean sample tokens & 1,333.28 \\
+Epoch permutations & 1 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The directory verifier confirmed that all token arrays and instruction/response
+indices were contiguous and within bounds.
+
+\section{Model and Code Modifications}
+
+\subsection{Why FlashAttention 3 was removed}
+
+The original attention path required a source installation of FlashAttention 3.
+On AutoDL, recursive GitHub downloads for ROCm composable kernels, NVIDIA CUTLASS,
+and AITER failed with TLS termination and connection timeouts. More importantly,
+the target was an RTX PRO 6000 Blackwell GPU rather than the originally assumed
+Hopper environment. Continuing to debug the extension build would have increased
+environment risk without validating the research question.
+
+The project therefore replaced the extension with PyTorch 2.8 SDPA. The new
+backend is slower than an optimized variable-length kernel because it iterates
+over packed sequences, but it is easy to inspect and portable across the tested
+PyTorch/CUDA stack.
+
+\subsection{PrefixLM attention semantics}
+
+For each packed sequence, the implementation enforces:
+
+\begin{itemize}
+  \item prefix queries attend bidirectionally within their own prefix;
+  \item response queries attend to the full prefix and only current or previous
+  response positions;
+  \item no query attends to tokens from another packed example;
+  \item unused packed-token capacity remains zero;
+  \item inference updates and reads a static KV cache using the same SDPA backend.
+\end{itemize}
+
+The GPU check exercised BF16 forward/backward, padding, causal masking, packed
+isolation, and finite gradients. It passed on the RTX PRO 6000.
+
+\subsection{Training-system changes}
+
+The pretraining entry point was extended to support:
+
+\begin{itemize}
+  \item direct loading of 131 tensors from the public Hugging Face
+  \pathcode{model.safetensors} file before FSDP2 wrapping;
+  \item inverse key mapping from public checkpoint names to native module names;
+  \item configurable token micro-batches and exact gradient accumulation;
+  \item fixed optimizer-step limits for one-step, ten-step, and pilot runs;
+  \item optional checkpoint suppression during smoke tests;
+  \item deterministic evaluation-only aggregation over held-out packed batches;
+  \item safe learning-rate scheduling when the requested run is shorter than the
+  original schedule.
+\end{itemize}
+
+\pathcode{torch.compile} was removed from paths that contain Python-level
+variable-length control flow. This trades compilation speedups for correctness
+and debuggability in the current backend.
+
+\subsection{Environment correction}
+
+The AutoDL setup reused the platform's CUDA-matched PyTorch installation and
+installed only the project-level Python packages:
+
+\begin{lstlisting}[language=bash]
+python -m venv --system-site-packages /root/autodl-tmp/hrm-code-env
+source /root/autodl-tmp/hrm-code-env/bin/activate
+python -m pip install -r requirements-autodl.txt
+export HF_ENDPOINT=https://hf-mirror.com
+hf download sapientinc/HRM-Text-1B \
+  --local-dir /root/autodl-tmp/models/HRM-Text-1B
+python scripts/starcoder_pipeline/check_gpu.py
+\end{lstlisting}
+
+The verified environment was PyTorch 2.8.0+cu128 on an NVIDIA RTX PRO 6000
+Blackwell Server Edition with compute capability 12.0, 94.97 GiB of VRAM, and
+BF16 support.
+
+The AutoDL virtual environment used system site packages to reuse PyTorch
+2.8.0+cu128. However, the original shell launcher resolved
+\pathcode{/root/miniconda3/bin/torchrun}, whose Python could not import packages
+installed in the venv. The launcher was corrected to:
+
+\begin{lstlisting}[language=bash]
+python -m torch.distributed.run --standalone --nproc_per_node=1 pretrain.py
+\end{lstlisting}
+
+This ensures that the distributed child process uses the currently activated
+Python interpreter.
+
+\section{Training Configuration and Execution}
+
+\subsection{Model and optimization setup}
+
+The experiment used the XL HRM configuration: 32 configured layers split evenly
+between high- and low-level modules, hidden size 1,536, 12 attention heads, two
+high-level cycles, and three low-level cycles. The effective parameter count was
+1,182,793,728. The pilot fixed backpropagation depth at two steps.
+
+\begin{center}
+\begin{tabular}{lr}
+\toprule
+Hyperparameter & Value \\
+\midrule
+Forward/backward dtype & BF16 \\
+Effective global token batch & 32,768 \\
+Micro-batch & 1,024 tokens \\
+Gradient accumulation & 32 micro-steps \\
+Peak learning rate & $2\times10^{-5}$ \\
+Warmup & 50 optimizer steps \\
+Minimum LR ratio & 0.1 \\
+Weight decay & 0.1 \\
+Adam betas & 0.9, 0.95 \\
+EMA & Disabled for pilot \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Progressive validation}
+
+The execution sequence intentionally increased risk gradually:
+
+\begin{enumerate}
+  \item Generic BF16 SDPA forward/backward check.
+  \item Packed PrefixLM isolation, causality, padding, and gradient check.
+  \item One optimizer step with a 1,024-token global batch.
+  \item Ten optimizer steps at the intended 32,768-token effective batch.
+  \item A 100-step continuation-pretraining pilot.
+  \item Identical held-out comparison of the base and trained checkpoints.
+\end{enumerate}
+
+This sequence isolated environment, attention, memory, optimization, and
+generalization failures before committing to a longer run.
+
+The launcher consumed four explicit paths and used the same configuration for
+all stages:
+
+\begin{lstlisting}[language=bash]
+export HRM_REPO=/root/autodl-tmp/HRM-Text
+export HRM_DATA_PATH=/root/autodl-tmp/hrm-code-data/03_ready/train
+export HRM_HF_MODEL=/root/autodl-tmp/models/HRM-Text-1B
+export HRM_CHECKPOINT_ROOT=/root/autodl-tmp/checkpoints/hrm-code
+export WANDB_MODE=offline
+
+bash scripts/starcoder_pipeline/run_gpu_experiment.sh \
+  smoke1 global_batch_size=1024 micro_batch_size=1024
+bash scripts/starcoder_pipeline/run_gpu_experiment.sh \
+  smoke10 micro_batch_size=1024
+bash scripts/starcoder_pipeline/run_gpu_experiment.sh \
+  full micro_batch_size=1024 +max_steps=100
+\end{lstlisting}
+
+\section{Experimental Results}
+
+\subsection{Runtime results}
+
+\begin{center}
+\begin{tabularx}{\textwidth}{lrrrrX}
+\toprule
+Run & Steps & Effective batch & Time & End loss & Purpose \\
+\midrule
+Smoke-1 & 1 & 1,024 & 5.13 s & 1.80148 & Full forward/backward/optimizer path \\
+Smoke-10 & 10 & 32,768 & 3 min 36 s & 2.00395 & Gradient accumulation and stability \\
+Pilot & 100 & 32,768 & 34 min 13 s & 1.60564 & Early adaptation signal and checkpoint \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+The 100-step run averaged approximately 20.54 seconds per optimizer step and
+reached the configured $2\times10^{-5}$ learning rate after warmup. Training
+remained finite and stable. The reported end-point token accuracy was 0.70795.
+Because packed batches vary in difficulty, individual loss values fluctuated;
+the direction over a longer interval is more important than a single batch.
+
+\subsection{Held-out before/after comparison}
+
+The same validation dataset, seed, batch size, and first ten packed batches were
+used for both checkpoints. Learning rate was zero in the original proxy runs, so
+the weights did not change. The recorded W\&B summaries were:
+
+\begin{center}
+\begin{tabular}{lrr}
+\toprule
+Checkpoint & Validation loss & Token accuracy \\
+\midrule
+Original HRM-Text & 4.22902 & 0.38390 \\
+HRM-Code after 100 steps & 2.46446 & 0.55728 \\
+\midrule
+Absolute change & $-1.76456$ & $+0.17338$ \\
+Relative loss reduction & \multicolumn{2}{c}{41.7\%} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The improvement on repositories held out by deterministic repository hash is
+consistent with learned code-domain adaptation rather than pure memorization of
+the exact training files. Nevertheless, the original W\&B ``Run summary'' shows
+the final logged batch, not an aggregate over all ten batches. The repository now
+contains an evaluation-only path that sums metric numerators and denominators
+before reporting; future reports should use those JSON results.
+
+\subsection{What the result does and does not establish}
+
+The current evidence supports the following claim:
+
+\begin{quote}
+Under a fixed held-out code-completion proxy, 100 steps of HRM continuation
+pretraining substantially improved next-token prediction relative to the public
+HRM-Text checkpoint, while maintaining stable single-GPU training.
+\end{quote}
+
+It does not yet establish that generated programs compile, pass tests, repair
+real repositories, outperform a standard Transformer, or preserve the original
+general-language capabilities. Exact-sequence accuracy remained zero, which is
+unsurprising for long completions and is not by itself a failure signal.
+
+\section{Reproducibility and Repository Deliverables}
+
+The reusable repository includes:
+
+\begin{itemize}
+  \item an English root README centered on the AutoDL and Aliyun Drive workflow;
+  \item a lightweight AutoDL requirements file that reuses the platform PyTorch;
+  \item a staged large-data CPU pipeline and a direct small-disk streaming path;
+  \item explicit train, validation, and test conversion through
+  \pathcode{--split};
+  \item PyTorch SDPA PrefixLM training and KV-cache inference;
+  \item GPU correctness checks and V1 data integrity checks;
+  \item smoke/full training launchers that use the active Python interpreter;
+  \item aggregate held-out evaluation for either a Hugging Face base checkpoint
+  or an FSDP2 training checkpoint;
+  \item this LaTeX source and a visually verified PDF build.
+\end{itemize}
+
+Reproducibility still requires recording the pinned StarCoderData revision,
+per-language quotas, SHA256 manifests, the exact Git commit, AutoDL image, and
+checkpoint hashes for every future run.
+
+\section{Risks and Limitations}
+
+\begin{enumerate}
+  \item \textbf{Licensing:} all pilot rows reported unknown licenses. The data and
+  checkpoint must remain private and non-commercial.
+  \item \textbf{Decontamination:} no complete SWE-bench, HumanEval, MBPP, or other
+  benchmark decontamination has yet been performed.
+  \item \textbf{Evaluation scale:} the validation set contains only 211 source
+  files, and the reported comparison used ten packed batches.
+  \item \textbf{Metric mismatch:} next-token accuracy is not equivalent to
+  compilation, test pass rate, or repository issue resolution.
+  \item \textbf{Training scale:} 100 optimizer steps are an engineering pilot,
+  not a converged code-model training run.
+  \item \textbf{Backend efficiency:} sequence-wise SDPA is portable but may leave
+  throughput on the table compared with a fused variable-length kernel.
+  \item \textbf{Catastrophic forgetting:} continuation pretraining may reduce
+  general-language performance; no retention benchmark has yet been run.
+\end{enumerate}
+
+\section{Future Research Plan}
+
+\subsection{1. Evaluate on SWE-bench}
+
+The first priority is to test end-to-end software-engineering ability rather
+than token prediction. This requires exporting or serving the checkpoint,
+constructing a repository-aware inference agent, applying patches in isolated
+containers, and running the official SWE-bench tests. The initial target should
+be SWE-bench Verified with a fixed inference budget and complete logging of
+resolved instances, invalid patches, runtime failures, and cost.
+
+Before claiming a score, the training corpus must be checked for overlap with
+benchmark repositories and issue timelines. At minimum, results should compare
+the original HRM-Text checkpoint, HRM-Code, and a simple non-agent code-completion
+baseline under the same harness.
+
+\subsection{2. Continue pretraining and determine scale empirically}
+
+The next training scale should not be chosen only by available data. Run a
+sequence of checkpoints at increasing token budgets and evaluate each on:
+
+\begin{itemize}
+  \item aggregate held-out code loss and token accuracy;
+  \item compilation and unit-test pass rates on generated completions;
+  \item HumanEval/MBPP-style functional metrics where contamination is controlled;
+  \item SWE-bench or a smaller repository-repair development subset;
+  \item general-language retention benchmarks;
+  \item training throughput, wall-clock cost, and GPU memory.
+\end{itemize}
+
+Training should continue while marginal quality gains justify compute and while
+general capability remains acceptable. This evidence should determine whether
+the next meaningful corpus is hundreds of millions, several billion, or more
+tokens.
+
+\subsection{3. Train a parameter-matched non-HRM baseline}
+
+The decisive architectural experiment is a conventional Transformer with the
+same approximate parameter count, tokenizer, context length, data ordering,
+effective token batch, optimizer, learning-rate schedule, token budget, and
+evaluation suite. Both models should be trained from comparable initialization
+conditions and measured at equal consumed tokens and, separately, equal compute.
+
+The comparison should report not only final quality but also learning curves,
+tokens per second, peak VRAM, optimizer-step time, and inference cost. Multiple
+seeds or uncertainty intervals are required before attributing differences to
+the HRM recurrence rather than data order or optimization noise.
+
+\section{Conclusion}
+
+The project successfully converted a difficult infrastructure problem into a
+working and reusable single-GPU research system. The AutoDL plus Aliyun Drive
+design removed the laptop and temporary disk bottlenecks. Replacing
+FlashAttention 3 with a verified SDPA PrefixLM backend removed the principal
+environment blocker. The public HRM-Text checkpoint loaded correctly, trained
+stably, saved an FSDP2 checkpoint, and showed a substantial early held-out
+next-token improvement after 100 optimizer steps.
+
+The present result is best understood as a validated research platform and an
+encouraging adaptation signal. The next phase must move from proxy metrics to
+functional software-engineering evaluation, establish scaling behavior, and
+conduct a controlled parameter-matched comparison against a non-HRM model.
+
+\section*{References}
+\addcontentsline{toc}{section}{References}
+
+\begin{enumerate}
+  \item G. Wang et al., ``HRM-Text: Efficient Pretraining Beyond Scaling,''
+  arXiv:2605.20613, 2026. \url{https://arxiv.org/abs/2605.20613}
+  \item Sapient Intelligence, ``HRM-Text source repository.''
+  \url{https://github.com/sapientinc/HRM-Text}
+  \item BigCode, ``StarCoderData dataset.''
+  \href{https://huggingface.co/datasets/bigcode/starcoderdata}{Hugging Face dataset card}.
+  \item PyTorch, ``Scaled dot product attention.''
+  \url{https://pytorch.org/docs/stable/generated/torch.nn.functional.scaled_dot_product_attention.html}
+  \item SWE-bench, ``Can Language Models Resolve Real-World GitHub Issues?''
+  \url{https://www.swebench.com/}
+\end{enumerate}
+
+\end{document}

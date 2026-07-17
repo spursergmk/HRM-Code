@@ -10,7 +10,7 @@ import torch
 from torch.utils.data import IterableDataset, get_worker_info
 
 from models.common import IGNORE_LABEL_ID
-from models.flash_attention_prefixlm_v2 import compute_aux_seq_tensors_scalars
+from models.sdpa_prefixlm import compute_aux_seq_tensors_scalars
 from models.layers import find_multiple
 from multipack_sampler import MultipackDistributedBatchSampler
 

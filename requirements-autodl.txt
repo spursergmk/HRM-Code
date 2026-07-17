@@ -1,0 +1,17 @@
+# Install these into an AutoDL venv created with --system-site-packages.
+# The AutoDL image supplies its CUDA-matched PyTorch build.
+coolname
+datasets
+einops
+huggingface-hub
+hydra-core
+numpy
+omegaconf
+pyarrow
+pydantic
+PyYAML
+safetensors
+tokenizers
+tqdm
+transformers
+wandb
