@@ -74,6 +74,7 @@ class PretrainConfig(pydantic.BaseModel):
     resume_epoch: Optional[int] = None
     weights_only_resume_from_ema: bool = False  # Swap EMA into model + reset optim
     hf_weights_from: Optional[str] = None  # Transformers model.safetensors directory/file
+    weights_from: Optional[str] = None  # DCP weights-only checkpoint directory
 
     # Extras
     seed: int = 0
@@ -85,6 +86,7 @@ class PretrainConfig(pydantic.BaseModel):
     eval_only: bool = False
     eval_steps: Optional[int] = None  # Fixed number of packed validation batches
     metrics_output: Optional[str] = None
+    milestone_tokens: list[int] = pydantic.Field(default_factory=list)  # Save at first step crossing each token count
 
 
 @dataclass
@@ -208,8 +210,9 @@ def create_model_and_carry(config: PretrainConfig, train_metadata: V1DatasetMeta
 
 def init_train(config: PretrainConfig, rank: int, world_size: int):
     assert config.global_batch_size % world_size == 0, f"Global batch size {config.global_batch_size} must be divisible by world size {world_size}."
-    if config.resume_from is not None and config.hf_weights_from is not None:
-        raise ValueError("Set only one of resume_from and hf_weights_from")
+    initialization_sources = [config.resume_from, config.hf_weights_from, config.weights_from]
+    if sum(source is not None for source in initialization_sources) > 1:
+        raise ValueError("Set only one of resume_from, hf_weights_from, and weights_from")
     local_batch_size = config.micro_batch_size or (config.global_batch_size // world_size)
     tokens_per_micro_step = local_batch_size * world_size
     if config.global_batch_size % tokens_per_micro_step != 0:
@@ -330,6 +333,15 @@ def load_checkpoint(config: PretrainConfig, train_state: TrainState):
     into the model and resets the optimizer state — typical for fine-tuning
     off a pretrain run with EMA-smoothed weights.
     """
+    if config.weights_from is not None:
+        print(f"[Weights] Loading model from {config.weights_from}")
+        dcp.load(
+            {"model": train_state.model.state_dict()},
+            checkpoint_id=config.weights_from,
+        )
+        print("[Weights] Done.")
+        return
+
     if config.resume_from is None:
         return
 
@@ -363,6 +375,44 @@ def load_checkpoint(config: PretrainConfig, train_state: TrainState):
         train_state.optim._init_state()
 
     print(f"[Resume] Done.")
+
+
+def save_milestone_weights(
+    config: PretrainConfig,
+    train_state: TrainState,
+    milestone_tokens: int,
+    rank: int,
+) -> None:
+    """Save a model-only DCP snapshot after crossing a consumed-token milestone."""
+    if config.checkpoint_path is None:
+        return
+    checkpoint_name = f"fsdp2_tokens_{milestone_tokens}_step_{train_state.step}"
+    checkpoint_id = os.path.join(config.checkpoint_path, checkpoint_name)
+    if os.path.exists(checkpoint_id):
+        if rank == 0:
+            print(f"[Checkpoint] Milestone already exists, skipping: {checkpoint_id}")
+        return
+    if rank == 0:
+        print(
+            f"[Checkpoint] Saving weights at requested milestone {milestone_tokens:,} "
+            f"tokens (step {train_state.step}, approximately "
+            f"{train_state.step * config.global_batch_size:,} consumed tokens)"
+        )
+    dcp.save(
+        {"model": train_state.model.state_dict()},
+        checkpoint_id=checkpoint_id,
+    )
+    if rank == 0:
+        metadata = {
+            "kind": "weights_only",
+            "requested_milestone_tokens": milestone_tokens,
+            "optimizer_step": train_state.step,
+            "approximate_consumed_tokens": train_state.step * config.global_batch_size,
+            "global_batch_size": config.global_batch_size,
+        }
+        Path(checkpoint_id, "hrm_code_checkpoint.json").write_text(
+            json.dumps(metadata, indent=2, sort_keys=True) + "\n"
+        )
 
 
 def save_code_and_config(config: PretrainConfig, train_metadata: V1DatasetMeta):
@@ -455,6 +505,10 @@ def launch(hydra_config: DictConfig):
 
     # Training Loop
     stop_training = False
+    requested_milestones = sorted(set(config.milestone_tokens))
+    if any(value <= 0 for value in requested_milestones):
+        raise ValueError("milestone_tokens entries must all be positive")
+    saved_milestones: set[int] = set()
     for epoch in range(1, config.epochs + 1):
         print (f"[Rank {RANK}, World Size {WORLD_SIZE}]: Epoch {epoch}")
 
@@ -490,6 +544,12 @@ def launch(hydra_config: DictConfig):
 
             if accumulation_index == train_state.grad_accum_steps:
                 train_optimizer_step(train_state)
+                consumed_tokens = train_state.step * config.global_batch_size
+                if config.save_checkpoint:
+                    for milestone in requested_milestones:
+                        if milestone <= consumed_tokens and milestone not in saved_milestones:
+                            save_milestone_weights(config, train_state, milestone, rank=RANK)
+                            saved_milestones.add(milestone)
                 if train_state.step % config.log_interval == 0:
                     assert accumulated_metrics is not None
                     reduced_metrics = reduce_metrics(accumulated_metrics, prefix="train/")

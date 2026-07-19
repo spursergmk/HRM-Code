@@ -68,6 +68,7 @@ compiled PDF under [`output/pdf/`](output/pdf/).
 ```text
 HRM-Code/
 |-- config/cfg_code_cpt.yaml              # single-GPU continuation config
+|-- HRM-code/                              # gated seven-day experiment launcher
 |-- models/sdpa_prefixlm.py                # pure PyTorch PrefixLM attention
 |-- scripts/starcoder_pipeline/            # small-disk and GPU workflow
 |-- starcoder_cpu_pipeline/                # staged resumable CPU workflow
@@ -77,6 +78,11 @@ HRM-Code/
 |-- pretrain.py                            # FSDP2 train/evaluate entry point
 `-- requirements-autodl.txt                # lightweight AutoDL dependencies
 ```
+
+For the current 151.6M-token experiment, start with
+[`HRM-code/README.md`](HRM-code/README.md). It provides the D0 data audit,
+aggregate base/final evaluation, 50M/100M token checkpointing, preflight checks,
+and a single configured launcher.
 
 ## End-to-end AutoDL + Aliyun Drive workflow
 

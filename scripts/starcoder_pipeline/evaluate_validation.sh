@@ -6,12 +6,12 @@ source_path="${2:-}"
 output_json="${3:-}"
 steps="${4:-10}"
 
-if [[ "$kind" != "hf" && "$kind" != "checkpoint" ]]; then
-  echo "usage: $0 {hf|checkpoint} SOURCE OUTPUT_JSON [STEPS]" >&2
+if [[ "$kind" != "hf" && "$kind" != "checkpoint" && "$kind" != "weights" ]]; then
+  echo "usage: $0 {hf|checkpoint|weights} SOURCE OUTPUT_JSON [STEPS]" >&2
   exit 2
 fi
 if [[ -z "$source_path" || -z "$output_json" ]]; then
-  echo "usage: $0 {hf|checkpoint} SOURCE OUTPUT_JSON [STEPS]" >&2
+  echo "usage: $0 {hf|checkpoint|weights} SOURCE OUTPUT_JSON [STEPS]" >&2
   exit 2
 fi
 
@@ -33,9 +33,12 @@ common=(
 if [[ "$kind" == "hf" ]]; then
   test -f "$source_path/model.safetensors"
   initialization=("hf_weights_from=$source_path")
-else
+elif [[ "$kind" == "checkpoint" ]]; then
   test -d "$source_path"
   initialization=("hf_weights_from=null" "+resume_from=$source_path")
+else
+  test -d "$source_path"
+  initialization=("hf_weights_from=null" "+weights_from=$source_path")
 fi
 
 cd "$HRM_REPO"
