@@ -3,6 +3,129 @@
 Only accepted choices belong here. Proposed alternatives remain in
 `OPEN_QUESTIONS.md`.
 
+## 2026-07-21
+
+### D017: Use evaluated model-only checkpoints for post-training
+
+**Decision:** Save post-training checkpoints without optimizer state, rotate
+smoke/overfit/pilot artifacts after their generated predictions and configs are
+archived, and retain the three final Low/Full/High models. Evaluate then remove
+the 50% milestone by default.
+
+**Reason:** Six pilot checkpoints plus three main checkpoints would otherwise
+exceed the roughly 33 GiB free server disk. The post-training runs are short
+enough to restart, while model-only checkpoints preserve evaluation and model
+handoff. Deletion is restricted to generated ephemeral paths and requires an
+existing parsed evaluation artifact.
+
+### D016: Re-rank published candidates with local deterministic BM25
+
+**Decision:** Treat `SWE-bench_bm25_13K` as a source of retrieved candidate
+files, parse its file markers, and deterministically re-rank those candidates
+from the issue plus file path/content before 4K packing.
+
+**Reason:** The published serialized text does not preserve upstream numeric
+BM25 scores or ranking. Using filename order as retrieval rank would bias the
+context arbitrarily. Local scores are recorded and explicitly distinguished
+from upstream scores.
+
+### D015: Budget localization SFT by packed sequence tokens
+
+**Decision:** Define the 1M pilot and 5M/10M main budgets as packed model-input
+token positions, including prompt and response, because this is what the current
+trainer uses for global batches and optimizer-step accounting. Also report
+supervised response tokens and example counts separately.
+
+**Reason:** Localization responses are much shorter than retrieved-code prompts.
+Calling the budget "supervised tokens" would imply a radically larger and
+ambiguous compute budget that the current trainer does not enforce.
+
+### D014: SFT first; GRPO only as a gated extension
+
+**Decision:** Use target-only cross-entropy SFT for the initial retrieval-
+grounded localization and patch-generation experiments. Do not add GRPO to the
+core H3 matrix.
+
+**GRPO gate:** Reconsider GRPO only after SFT produces useful parseable
+generations, deterministic rollout and verifiable reward infrastructure exists,
+reward-hacking controls are frozen, and an equal-data SFT-versus-SFT+GRPO
+comparison is affordable.
+
+**Reason:** The current data already contains direct gold targets. SFT is the
+lowest-variance, lowest-compute way to test which HRM module should adapt. GRPO
+would add generation, reward, and optimization confounders before that basic
+causal question is answered.
+
+## 2026-07-20
+
+### D013: Start HRM retrieval-grounded post-training with localization
+
+**Decision:** Move the user's active workstream from continuation pretraining
+to retrieval-grounded HRM post-training. Use issue-plus-BM25-context to ranked
+modified-file generation as the first falsifiable task, then add unified-diff
+generation only after localization passes its data and evaluation gates.
+
+**Controls:** Compare frozen HRM-Code, low-level-only, full-model, and
+high-level-only variants from the same final checkpoint. Keep the existing 4K
+context window, use only the declared SWE-bench training split for gradients,
+and freeze held-out prompts and metrics before training.
+
+**Responsibility:** The teammate owns the CoT/Transformer model and shared
+HumanEval/SWE-bench harness; the user owns HRM post-training and its internal
+grounding evaluation. The workstreams integrate after producing loadable model
+artifacts and fixed adapters.
+
+**Rationale:** Localization directly tests evidence use and isolates failure
+causes. Immediate end-to-end repair would entangle retrieval, truncation, patch
+formatting, repository setup, and execution, making a short negative result
+scientifically ambiguous.
+
+### D011: CoT-LLM model training delegated to the Russian teammate
+
+**Decision:** The teammate will deliver one loadable CoT-capable Transformer
+model. The recommended scientific path is continuation pretraining of an open
+roughly 1-1.6B general instruction Transformer on the same accepted code-file
+manifest, followed by shared HumanEval and SWE-bench/Lite evaluation.
+
+**Reason:** A mature frozen industrial code model is useful as a practical
+reference but is too confounded to serve as the only comparison for the early
+HRM-Code pilot. A same-corpus Transformer adaptation provides a more informative
+pre/post control.
+
+**Allowed autonomy:** The teammate may choose a different checkpoint,
+optimizer, implementation, retention mixture, or instruction-recovery stage if
+the choice is documented and follows the project logic. The required outcome is
+one reproducible loadable model artifact, not a guaranteed positive result.
+
+### D010: Three main downstream workstreams
+
+**Decision:** After the running HRM-Code CPT is evaluated and a checkpoint is
+selected, organize the project around three main workstreams:
+
+1. build the shared HumanEval and SWE-bench/Lite evaluation system, including
+   the frozen practical CoT reference;
+2. post-train HRM-Code on retrieval-grounded data and test the H3 controls;
+3. continue-pretrain a comparable Transformer starting checkpoint on the same
+   accepted code corpus, beginning with a small pilot before approving the full
+   budget.
+
+**Reason:** These workstreams respectively establish functional capability,
+test the proposal's central adaptation hypothesis, and provide a more controlled
+non-HRM comparison. They share infrastructure while preserving their distinct
+scientific questions.
+
+### D009: MBPP removed from the active evaluation matrix
+
+**Decision:** Do not implement or run MBPP in the current summer-school
+experiment. Keep HumanEval as the function-level sanity check and SWE-bench/
+SWE-bench Lite as the repository-repair targets.
+
+**Reason:** Table 2 of the proposal requires HumanEval but does not contain an
+MBPP result column. Removing MBPP reduces engineering scope without removing a
+required table deliverable. Existing MBPP fingerprints in the D0 contamination
+audit remain harmless additional screening and do not create an evaluation
+task.
+
 ## 2026-07-19
 
 ### D001: Planning before further expensive training
@@ -103,7 +226,7 @@ short project to acquire 500M or 1B tokens.
 
 **Reason:** The measured run implies about 28-32 hours including overhead for
 151.6M tokens. This leaves roughly five days for aggregate evaluation,
-HumanEval/MBPP capability checks, retrieval-grounded data, H3 adaptation, and
+HumanEval capability checks, retrieval-grounded data, H3 adaptation, and
 reporting. A 500M run would consume most of the remaining week and a 1B run is
 not expected to finish within seven days.
 

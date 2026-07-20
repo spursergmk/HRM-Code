@@ -24,9 +24,13 @@ All paths are declared in `HRM-code/config.env`. Results are written under
 ## Commands
 
 ```bash
-cd /root/autodl-tmp/HRM-Text
+cd /root/autodl-tmp/HRM-Code
 cp HRM-code/config.env.example HRM-code/config.env
 source /root/autodl-tmp/hrm-code-env/bin/activate
+
+# Install the terminal multiplexer once if the AutoDL image omits it.
+apt-get update
+apt-get install -y tmux
 
 bash HRM-code/run.sh preflight
 bash HRM-code/run.sh benchmarks
@@ -62,5 +66,4 @@ stages make it easier to inspect every gate before spending GPU time.
   training reached the required optimizer step.
 - Different evaluation batch counts: the comparison is invalid.
 - Better token metrics alone: insufficient evidence of improved executable code
-  ability; run HumanEval/MBPP before making that claim.
-
+  ability; run HumanEval before making that claim.

@@ -5,6 +5,7 @@ datasets
 einops
 huggingface-hub
 hydra-core
+numba
 numpy
 omegaconf
 pyarrow

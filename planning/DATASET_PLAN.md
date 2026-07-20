@@ -2,6 +2,27 @@
 
 ## Current dataset: `hrm_code_100m_v2` pilot
 
+### Executed D0 result (2026-07-19)
+
+The implemented D0 audit passed on the AutoDL GPU instance:
+
+- 13 Parquet files, 97,580 train rows, 211 validation rows, and 185 test rows;
+- zero repository-identifier overlap among train, validation, and test;
+- zero normalized exact duplicate files;
+- zero exact normalized file matches against 3,141 HumanEval/MBPP
+  fingerprints;
+- largest train language: Python at 29.94% of normalized source bytes;
+- largest repository: `haojiang2020/Number-Generator` at 0.2424%;
+- ready train data: 151,642,367 tokens and 113,736 samples;
+- ready validation data: 717,140 tokens and 342 samples;
+- ready-data metadata, token-array lengths, indices, and SHA-256 generation
+  passed.
+
+The gate passed with one explicit warning: all 97,976 rows remain
+`license=unknown`, so the corpus and resulting checkpoint remain private-pilot
+artifacts. The contamination result covers exact normalized file matches only;
+near-duplicates and embedded benchmark fragments remain outside this audit.
+
 ### Data lineage
 
 - Source family: `bigcode/starcoderdata`, streamed one language subset at a

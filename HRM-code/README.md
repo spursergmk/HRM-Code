@@ -43,7 +43,7 @@ verify their SHA-256 manifest before deleting local copies.
 ## 1. Environment
 
 ```bash
-cd /root/autodl-tmp/HRM-Text
+cd /root/autodl-tmp/HRM-Code
 bash HRM-code/setup_autodl.sh
 source /root/autodl-tmp/hrm-code-env/bin/activate
 ```
@@ -54,7 +54,7 @@ backend.
 ## 2. Configure
 
 ```bash
-cd /root/autodl-tmp/HRM-Text
+cd /root/autodl-tmp/HRM-Code
 cp HRM-code/config.env.example HRM-code/config.env
 sed -n '1,240p' HRM-code/config.env
 ```

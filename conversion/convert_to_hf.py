@@ -118,7 +118,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--ckpt_path", type=Path, required=True)
     parser.add_argument("--ckpt_epoch", type=int, default=None)
-    parser.add_argument("--ckpt_use_ema", type=parse_bool, default=True)
+    parser.add_argument("--ckpt_use_ema", type=parse_bool, default=False)
     parser.add_argument("--out_dir", type=Path, required=True)
     parser.add_argument("--tokenizer_path", type=Path, default=None)
     args = parser.parse_args()

@@ -33,12 +33,16 @@ The previously reported 38.4%/4.23 and 55.7%/2.46 values are provisional and
 must not be presented as test-set improvements until reproduced by the fixed
 aggregate evaluator.
 
-## HumanEval and MBPP
+The executed frozen HRM-Text aggregate baseline on the prepared validation set
+is 0.7103467 next-token accuracy and 1.7345972 loss over 296 batches. This
+replaces the earlier last-batch proxy as the official pre-CPT reference.
 
-These are evaluation benchmarks, not training targets. Generate candidate
+## HumanEval
+
+HumanEval is an evaluation benchmark, not a training target. Generate candidate
 functions, execute their tests in a sandbox, and report pass@1 with a fully
-specified decoding configuration. Prevent direct benchmark or solution leakage
-from training data.
+specified decoding configuration. Prevent direct prompt, solution, or test
+leakage from training data. MBPP is excluded from the current project scope.
 
 ## Retrieval and grounding
 

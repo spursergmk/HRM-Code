@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-repo="${HRM_REPO:-/root/autodl-tmp/HRM-Text}"
+repo="${HRM_REPO:-/root/autodl-tmp/HRM-Code}"
 venv="${HRM_VENV:-/root/autodl-tmp/hrm-code-env}"
 
 test -f "$repo/requirements-autodl.txt"
@@ -13,4 +13,3 @@ fi
 "$venv/bin/python" "$repo/scripts/starcoder_pipeline/check_gpu.py"
 
 echo "Environment ready. Activate with: source $venv/bin/activate"
-

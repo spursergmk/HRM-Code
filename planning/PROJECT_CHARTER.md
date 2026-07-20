@@ -19,14 +19,14 @@ level code RAG. The central comparisons concern:
 
 - A StarCoderData-derived pilot corpus was processed into 113,736 PrefixLM
   samples containing approximately 151.6M tokens.
-- The end-to-end continuation-pretraining pipeline works on one RTX PRO 6000.
-- A 100-optimizer-step pilot consumed approximately 3.28M tokens, about 2.16%
-  of one pass over the prepared corpus.
-- The reported 38.4% and 55.7% values are preliminary next-token accuracies from
-  limited validation-like runs. They are not aggregate test results and do not
-  establish coding ability.
-- No proposal evaluation-table entry can currently be filled with a valid
-  downstream metric.
+- The full continuation-pretraining and aggregate evaluation pipeline has
+  completed, with a disclosed weights-only recovery after an interruption.
+- On the same 296 held-out batches, HRM-Code improved next-token accuracy from
+  0.71035 to 0.79300 and reduced loss from 1.73460 to 0.98546.
+- These results establish held-out code language-modeling improvement, not
+  executable coding, retrieval grounding, reasoning, or SWE-bench repair.
+- The retrieval-grounded H3 experiment and shared downstream evaluation remain
+  incomplete, so the proposal's central research claim is not yet tested.
 
 ## Short-term objective
 
@@ -44,6 +44,24 @@ Develop the project into portfolio evidence of independent ability in:
 - retrieval and repository-level evaluation;
 - controlled architecture comparison;
 - failure analysis and technical communication.
+
+For career purposes, continue the project only through a time-boxed four-to-six
+week extension that produces retrieval-grounded SFT, controlled evaluation, a
+reproducible small demo, and independent understanding. After that completion
+gate, move to a second project centered on Agent execution rather than scaling
+the same HRM pretraining indefinitely.
+
+## Publication readiness
+
+The current repository is a strong course/summer-school engineering artifact,
+but not yet a research paper result. A legitimate short workshop, student
+track, or poster submission becomes plausible only after the project adds a
+frozen retrieval-grounded task, controlled low/full/high adaptation results,
+downstream generation metrics, uncertainty or repeated runs, and honest failure
+analysis. A journal or main-track claim would normally require broader evidence,
+stronger baselines, public-compliance work, and more than one narrow evaluation
+setting. Venue selection must follow the result; the project must not seek a
+predatory or misleading outlet merely because its acceptance threshold is low.
 
 ## Non-goals for the current sprint
 

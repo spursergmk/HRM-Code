@@ -27,7 +27,7 @@ as if it were the complete validation result.
 ## Inputs
 
 ```bash
-export HRM_REPO=/root/autodl-tmp/HRM-Text
+export HRM_REPO=/root/autodl-tmp/HRM-Code
 export HRM_DATA_PATH=/root/autodl-tmp/hrm-code-data/03_ready/hrm_code_validation
 export HRM_HF_MODEL=/root/autodl-tmp/models/HRM-Text-1B
 export HRM_CODE_CHECKPOINT=/root/autodl-tmp/checkpoints/hrm-code/full

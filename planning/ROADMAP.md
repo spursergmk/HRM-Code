@@ -1,8 +1,25 @@
 # Roadmap
 
+## Current workstream summary
+
+The A1 continuation-pretraining experiment and aggregate evaluation are
+complete. The selected HRM-Code checkpoint reaches loss 0.98546 and next-token
+accuracy 0.79300 over the frozen 296-batch validation set. Work now separates
+as follows:
+
+1. the user leads retrieval-grounded HRM-Code post-training for H3;
+2. the teammate owns the CoT/Transformer model and shared HumanEval/SWE-bench
+   evaluation pipeline;
+3. both workstreams integrate through frozen prompts, model adapters, and
+   identical downstream instances.
+
+Data compliance, experiment records, checkpoint storage, and reporting remain
+mandatory supporting work rather than separate research claims.
+
 ## Phase 0: Experimental design
 
-**Current priority. Do not begin the next expensive training run yet.**
+**The high-level design is complete. Freeze the concrete P0 data and metric
+contract before the next expensive training run.**
 
 Deliverables:
 
@@ -21,16 +38,19 @@ The summer-school execution is now time-boxed to seven days. The current
 151.6M-token ready corpus is the full CPT budget; 500M/1B scaling is deferred so
 that downstream evaluation and H3 remain deliverable.
 
-The local one-click launcher, D0 audit, aggregate evaluator, preflight, and
-step-checkpoint policy are implemented under `HRM-code/`. The remaining gate is
-operational: run them on the GPU instance, require D0 to pass, and archive the
-produced base metrics before approving the expensive CPT stage.
+The CPT launcher, D0 audit, aggregate evaluator, preflight, and checkpoint
+policy were executed successfully. The final checkpoint and aggregate metrics
+are now inputs to post-training rather than pending gates.
 
 ## Phase 1: Correct aggregate evaluation infrastructure
 
+**The aggregate code-LM evaluator is complete. The teammate owns the shared
+HumanEval/SWE-bench harness; this workstream still builds its internal
+localization generator and scorer in Phase 3.**
+
 - Implement and verify complete dataset-level aggregate code validation so that
   the last logged batch is not mistaken for the full validation result.
-- Build deterministic generation for HumanEval/MBPP.
+- Build deterministic generation for HumanEval.
 - Archive per-instance outputs and executable results.
 - Reproduce the frozen HRM-Text reference.
 
@@ -39,6 +59,8 @@ declared tolerance.
 
 ## Phase 2: Produce HRM-Code-v0
 
+**Complete, with the disclosed 50M weights-only recovery.**
+
 - Audit the current dataset and training-token accounting.
 - Run capability-gated continuation pretraining with intermediate checkpoints.
 - Select HRM-Code-v0 using validation and code-generation evidence.
@@ -46,19 +68,20 @@ declared tolerance.
 Exit gate: the checkpoint passes the criteria in `PRETRAINING_PLAN.md` or a
 documented decision accepts a negative capability result.
 
-## Phase 3: Retrieval-grounded dataset and baseline
+## Phase 3: Retrieval-grounded dataset and baseline — current priority
 
-- Construct issue, repository snapshot, retrieved chunks, gold locations,
-  patch, and test records.
+- First construct issue, retrieved chunks, and gold modified-file records for a
+  file-localization task; add patch targets only after this pipeline passes.
 - Establish BM25/oracle/noisy retrieval conditions.
-- Run localization and generation baselines.
+- Run deterministic frozen-HRM localization generation and parsing baselines.
 
 Exit gate: one fixed pipeline can evaluate the same retrieved evidence across
 all model variants.
 
 ## Phase 4: H3 adaptation
 
-- Train low-level-only, full-model, and high-level-only variants.
+- Add tested trainable scopes and train low-level-only, full-model, and
+  high-level-only variants from the same final HRM-Code checkpoint.
 - Evaluate grounding, noise robustness, reasoning retention, and efficiency.
 - Perform failure analysis.
 

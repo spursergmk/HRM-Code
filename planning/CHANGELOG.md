@@ -1,5 +1,241 @@
 # Planning Changelog
 
+## 2026-07-21 - Post-training repository implemented
+
+- Added a pinned streaming localization-data builder with local BM25 reranking,
+  exact HRM token accounting, a 128-token generation reserve, leakage controls,
+  stable train/dev split, SHA256 manifests, and clean/oracle/noise/ablation data.
+- Added Low/Full/High trainable scopes, model-only post-training checkpoints,
+  frozen-parameter equality checks, deterministic generation metrics, pilot LR
+  selection, retention comparison, and unit tests.
+- Added a gated server launcher and full recipe from 20-row inspection through
+  the 5M-token main matrix.
+- Adopted evaluated ephemeral-checkpoint rotation to fit the remaining 33 GiB
+  disk while retaining final Low/Full/High models and all small evidence files.
+
+## 2026-07-21 - Post-training token budget corrected
+
+- Redefined the 1M pilot and 5M/10M main budgets as packed sequence tokens,
+  matching the trainer's actual global-batch and step accounting.
+- Required separate reporting of packed tokens, supervised response tokens, and
+  examples because localization targets are much shorter than retrieved prompts.
+- Prevented the phrase "5M supervised tokens" from silently expanding the
+  planned compute by orders of magnitude.
+
+
+## 2026-07-21 - Post-training context and row contract clarified
+
+- Defined the 4K constraint over special tokens, instruction, and response for
+  training and over prompt plus generation budget for inference.
+- Required final serialization and hard length assertions with the HRM
+  tokenizer, plus chunk-boundary truncation and rejection accounting.
+- Classified 6K input as a separate length-stress condition rather than a
+  controlled noise experiment for the current 4K checkpoint.
+- Added the canonical localization JSONL fields and separated protected gold
+  patch/test sources from model input.
+
+
+## 2026-07-21 - Internship-value extension strategy added
+
+- Recommended retaining HRM-Code as one of two or three deep portfolio projects
+  while limiting the post-summer extension to roughly four to six focused weeks.
+- Reframed its value around transferable data, training, post-training,
+  evaluation, and debugging skills rather than publication or HRM novelty.
+- Added an independent-understanding completion gate and recommended moving next
+  to an Agent-execution project instead of scaling CPT indefinitely.
+
+
+## 2026-07-21 - Independent-submission boundary recorded
+
+- Clarified that faculty supervision is generally not a prerequisite for
+  submission, while the authors retain full responsibility for validity and
+  compliance.
+- Added unresolved checks for collaborator authorship, summer-school project
+  ownership, institutional affiliation, and venue-specific AI disclosure.
+- Recorded that an AI assistant cannot be an author and cannot replace human
+  accountability or independent review.
+
+
+## 2026-07-21 - Publication readiness assessed
+
+- Classified the current outcome as a credible summer-school/portfolio
+  engineering artifact rather than a completed research paper.
+- Defined controlled H3 results, downstream generation metrics, uncertainty,
+  reproducibility, and failure analysis as the minimum path toward a legitimate
+  workshop or student-track submission.
+- Kept venue selection open until results exist and explicitly rejected using
+  predatory publication as a substitute for evidence.
+
+
+## 2026-07-21 - Post-training algorithm staged
+
+- Selected ordinary target-only cross-entropy SFT for the initial H3
+  localization and patch experiments.
+- Deferred GRPO until SFT yields useful structured generations and rollout,
+  verifiable reward, reward-hacking, and equal-data comparison infrastructure
+  exists.
+- Clarified that code execution rewards without human preference data constitute
+  RLVR rather than RLHF in the strict sense.
+
+
+## 2026-07-20 - Retrieval-grounded post-training replanned
+
+- Removed the teammate-owned CoT/Transformer training and shared downstream
+  harness from the user's immediate engineering path.
+- Selected issue-plus-BM25-context to ranked modified-file generation as the
+  first post-training task, with patch generation gated on localization.
+- Specified a 4K HRM-token context policy, clean/oracle/noisy/ablation
+  conditions, frozen/low/full/high controls, trainable-scope implementation,
+  equal pilot tuning, 5M-token initial budgets, and retention guardrails.
+- Made the audited data builder and deterministic frozen baseline prerequisites
+  for any expensive post-training run.
+
+
+## 2026-07-20 - HRM-Code aggregate post-CPT evaluation complete
+
+- Evaluated the 50M-token milestone and final HRM-Code checkpoint on exactly
+  the same 296 held-out batches as the frozen HRM-Text reference.
+- Recorded base/50M/final loss of 1.73460/1.03827/0.98546 and next-token
+  accuracy of 0.71035/0.78514/0.79300.
+- The final checkpoint improved accuracy by 8.27 percentage points and reduced
+  loss by 0.74914; this establishes held-out code language-modeling improvement,
+  not functional correctness or repository-repair ability.
+- No 100M milestone result was present in the generated comparison, so the
+  available learning curve contains base, 50M, and final points.
+
+## 2026-07-20 - Russian teammate CoT-model handoff
+
+- Created a detailed English/Russian explanation of data provenance, cleaning,
+  PrefixLM construction, audited statistics, HRM training configuration,
+  baseline metrics, observed duration, interruption, and recovery semantics.
+- Delegated delivery of one CoT-capable Transformer model to the teammate.
+- Recommended same-corpus continuation pretraining of a comparable general
+  instruction Transformer while allowing documented exploration consistent
+  with the project logic.
+- Defined the minimum model artifact, reproducibility, logging, before/after
+  evaluation, and model-card requirements.
+
+## 2026-07-20 - Billing interruption and resume semantics
+
+- Recorded that the active A1 run stopped when the AutoDL balance was exhausted.
+- Clarified that 50M/100M milestone snapshots are weights-only and cannot
+  provide exact optimizer/carry/dataloader continuation.
+- Added the requirement for one rolling full recovery checkpoint in future
+  long runs, separate from model-only evaluation milestones.
+- Deferred the recovery choice until the remote checkpoint inventory and last
+  completed step are inspected.
+
+## 2026-07-20 - 50M warm-start recovery implemented
+
+- Verified a complete 4.5G weights-only snapshot at step 1,526 and interruption
+  at logged step 2,360.
+- Added recovery step accounting, deterministic data-prefix skipping, reset-
+  optimizer warmup, progress restoration, and a guarded recovery launcher.
+- The recovery redoes steps 1,527 onward from the 50M model state and remains
+  explicitly non-exact because Adam moments and RNG state were not checkpointed.
+
+## 2026-07-20 - Three downstream workstreams accepted
+
+- Consolidated the project after A1 into evaluation, HRM retrieval-grounded
+  post-training, and same-corpus Transformer continuation control.
+- Kept final HRM-Code evaluation/checkpoint selection as prerequisite task zero.
+- Required a 10M-25M-token Transformer pilot before approving a full matching
+  run.
+- Classified data compliance, storage, experiment records, and reporting as
+  mandatory supporting work.
+
+## 2026-07-20 - Two-baseline strategy for an early HRM-Code model
+
+- Clarified that CoT is a prompting/post-training behavior rather than an
+  architecture and that HRM-Text weights cannot initialize a Transformer.
+- Separated the mature practical CoT reference from a same-CPT Transformer
+  control and a prohibitively expensive from-scratch architecture control.
+- Proposed pre/post paired evaluation and difference-in-differences rather than
+  interpreting unequal final scores as a pure architecture effect.
+- Kept the starting Transformer checkpoint, base-versus-instruct choice, and
+  compute-normalization rule open pending a small pilot.
+
+## 2026-07-20 - MBPP removed and CoT baseline interpreted
+
+- Re-read and visually inspected the proposal PDF: CoT LLM is an unspecified
+  baseline category, not a named model.
+- Removed MBPP from the active evaluation matrix because Proposal Table 2
+  requires HumanEval, SWE-bench, and SWE-bench Lite.
+- Documented separate practical-CoT and architecture-matched baseline roles.
+- Shortlisted DeepSeek-Coder-1.3B-Instruct as the primary practical candidate,
+  Qwen2.5-Coder-1.5B-Instruct as backup, and rejected StarCoder2-3B as the
+  primary match due to size and lack of instruction tuning.
+
+## 2026-07-20 - Code benchmark knowledge guide
+
+- Added a reusable comparison of HumanEval, MBPP, SWE-bench, and SWE-bench
+  Lite, covering task shape, outputs, execution, metrics, capabilities, costs,
+  confounds, and project role.
+- Added MBPP and SWE-bench Lite to the concise knowledge dictionary.
+- Recorded the requirement to pin SWE-bench Lite revision and instance IDs
+  because dataset variants may evolve.
+
+## 2026-07-20 - Unified executable-code evaluation design
+
+- Clarified that HumanEval/MBPP and SWE-bench/Lite share executable downstream
+  evaluation infrastructure but differ in task level and executor requirements.
+- Revised W1 into a shared framework with separate function-generation and
+  repository-repair adapters.
+- Kept HumanEval/MBPP on the immediate critical path while allowing a small
+  SWE-bench development adapter to be prepared concurrently.
+
+## 2026-07-20 - Parallel workstreams during A1 training
+
+- Separated scientific dependencies from engineering tasks that can run in
+  parallel while the GPU performs continuation pretraining.
+- Prioritized protecting the active run, preparing HumanEval/MBPP evaluation,
+  freezing result schemas, specifying H3 data, designing a small SWE-bench
+  development pipeline, and writing matched-comparator fairness rules.
+- Selected the functional evaluation harness as the next engineering task
+  because it is immediately required when A1 finishes.
+
+## 2026-07-20 - Thought-seed asset class added
+
+- Added `seeds/` for ideas inspired by the project that are worth preserving
+  but are not yet commitments to research, learning, or implementation.
+- Distinguished seeds from planning, reusable knowledge, recipes, and the
+  concise knowledge dictionary.
+- Captured S001: safely connecting local VS Code/Codex to remote AutoDL
+  workspaces over SSH for controlled training operations.
+- Kept S001 outside the current training critical path.
+
+## 2026-07-19 - Reusable engineering knowledge layer added
+
+- Distinguished the concise objective-term dictionary from long-form reusable
+  engineering knowledge documents.
+- Added `knowledge/experiment_launch_and_monitoring.md`, synthesizing the
+  executed clone/config/preflight/audit/baseline/smoke/launch/monitoring flow.
+- Organized the experience around failure models, evidence, transferability,
+  and operational checklists rather than project-specific copy-paste commands.
+
+## 2026-07-19 - Aggregate baseline and smoke passed
+
+- Recorded the frozen HRM-Text aggregate validation baseline: loss 1.7345972,
+  next-token accuracy 0.7103467, exact-response accuracy 0, over 296 batches.
+- Replaced the earlier ten-batch last-summary proxy as the official pre-CPT
+  code-LM reference.
+- Confirmed a one-step 32,768-token global-batch smoke run completed in 23.56
+  seconds with forward, backward, optimizer, W&B offline logging, and no OOM.
+- Marked A1 ready to launch; extrapolated 4,627 steps to about 30.3 hours of
+  pure training time before checkpoint overhead.
+
+## 2026-07-19 - D0 audit passed on AutoDL
+
+- Recorded the first executed D0 report for `hrm_code_100m_v2` and the prepared
+  validation split.
+- Confirmed ready-data integrity, repository split isolation, zero normalized
+  exact duplicates, and zero exact file matches against 3,141 HumanEval/MBPP
+  fingerprints.
+- Confirmed concentration stayed below the declared thresholds: Python 29.94%
+  and the largest repository 0.2424% of train normalized bytes.
+- Retained the private-only unknown-license warning and the limitation that the
+  contamination scan does not detect near-duplicates or embedded fragments.
+
 ## 2026-07-19 - Local HRM-code experiment package implemented
 
 - Created `HRM-code/` with an AutoDL environment helper, explicit path/config

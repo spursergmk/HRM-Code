@@ -1,0 +1,41 @@
+defaults:
+  - arch/net@arch: hrm
+  - arch/size@arch: XL
+  - data: sft
+  - _self_
+
+hydra:
+  output_subdir: null
+
+# Required overrides:
+#   data.path=/path/to/prepared/localization/train
+#   weights_from=/path/to/hrm-code/fsdp2_epoch_1
+#   checkpoint_path=/path/to/output
+hf_weights_from: null
+resume_from: null
+weights_from: ???
+
+# Batches are packed prompt-plus-response token positions.
+global_batch_size: 16384
+micro_batch_size: 4096
+epochs: 1
+checkpoint_interval: 1
+
+lr: 1.0e-5
+lr_min_ratio: 0.1
+lr_warmup_steps: 20
+
+arch:
+  bp_warmup_ratio: 0.0
+  bp_min_steps: 2
+  bp_max_steps: 2
+
+trainable_scope: low
+weight_decay: 0.01
+beta1: 0.9
+beta2: 0.95
+ema: null
+save_checkpoint: true
+save_optimizer_state: false
+
+log_interval: 5

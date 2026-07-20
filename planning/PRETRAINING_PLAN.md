@@ -68,7 +68,7 @@ Suggested stopping evidence, to be numerically fixed before the run:
 
 - aggregate validation loss/accuracy fails to improve beyond noise for two
   successive milestones;
-- HumanEval/MBPP or the chosen capability gate fails to improve while compute
+- HumanEval or the chosen capability gate fails to improve while compute
   grows substantially;
 - held-out reasoning/general-language retention degrades beyond its margin;
 - instability, divergence, or budget limits are reached.
@@ -100,7 +100,7 @@ acquisition is on the critical path. Passing the gate freezes the exact data
 manifest for all milestones; failing it pauses training and triggers a narrowly
 scoped rebuild.
 
-| Milestone | Next-token aggregate validation | HumanEval/MBPP | Checkpoint policy |
+| Milestone | Next-token aggregate validation | HumanEval | Checkpoint policy |
 |---:|---|---|---|
 | 0 | Required | Required baseline | Base reference only |
 | 50M tokens / step ~1,526 | Required | No | Upload milestone, keep only if best/latest |
@@ -124,9 +124,9 @@ complete optimizer steps (151,617,536 consumed positions) and drops the final
 24,831-token incomplete tail. GPU execution and D0 passage remain required
 before the experiment is considered verified.
 
-HumanEval/MBPP are not part of StarCoderData training. They are executable
-downstream checks run at the beginning and end to determine whether improved
-next-token modeling transfers to function correctness. Omitting them entirely
+HumanEval is not part of StarCoderData training. It is an executable downstream
+check run at the beginning and end to determine whether improved next-token
+modeling transfers to function correctness. Omitting it entirely
 would leave the project unable to distinguish lower language-model loss from
 useful code generation.
 
@@ -134,7 +134,7 @@ Provisional seven-day allocation:
 
 1. Day 1: preflight, full aggregate base evaluation, and final throughput check.
 2. Days 1-2: 151.6M-token CPT with 50M/100M/final milestones.
-3. Day 3: aggregate final evaluation and base-versus-HRM-Code HumanEval/MBPP.
+3. Day 3: aggregate final evaluation and base-versus-HRM-Code HumanEval.
 4. Day 4: retrieval/localization dataset and fixed baseline pipeline.
 5. Day 5: low-level retrieval-grounded H3 adaptation.
 6. Day 6: frozen/low-level/full comparison and noise/retention checks; keep the
@@ -176,7 +176,7 @@ Before beginning the main H3 comparison, the selected checkpoint must have:
 
 - deterministic loading and aggregate evaluation;
 - stable or improving held-out code loss;
-- non-trivial HumanEval/MBPP behavior or a documented negative result;
+- non-trivial HumanEval behavior or a documented negative result;
 - valid generation and patch-format handling;
 - demonstrated ability to consume the selected retrieval input length;
 - archived data manifest, config, seed, logs, cost, and checkpoint checksum.

@@ -7,6 +7,7 @@ import math
 import os
 import yaml
 import shutil
+import time
 
 import torch
 import torch.distributed as dist
@@ -27,6 +28,7 @@ from models.layers import Carry
 from models.common import wrap_tensor
 from models.transformer import TransformerBlock
 from models.adam_atan2 import AdamATan2
+from models.trainable_scope import TrainableScope, TrainableScopeReport, apply_trainable_scope
 from utils.functions import load_model_class, get_model_source_path
 from dataset_new import V1Dataset, V1DatasetConfig, V1DatasetMeta
 
@@ -80,6 +82,7 @@ class PretrainConfig(pydantic.BaseModel):
     seed: int = 0
     checkpoint_interval: int = 1
     save_checkpoint: bool = True
+    save_optimizer_state: bool = True  # False stores reloadable model-only final checkpoints.
     log_interval: int = 5
     micro_batch_size: Optional[int] = None  # Tokens per rank and forward/backward
     max_steps: Optional[int] = None  # Optimizer steps; useful for smoke tests
@@ -90,6 +93,7 @@ class PretrainConfig(pydantic.BaseModel):
     initial_step: int = 0  # Global optimizer step represented by a weights-only recovery snapshot
     skip_data_steps: int = 0  # Deterministically consume this many optimizer steps of the epoch without training
     optimizer_reset_warmup_steps: int = 0  # Warm up a reset optimizer after weights-only recovery
+    trainable_scope: TrainableScope = "all"  # all, low-level only, or high-level only
 
 
 @dataclass
@@ -103,6 +107,7 @@ class TrainState:
     total_steps: int
     stop_steps: int
     grad_accum_steps: int
+    trainable_report: TrainableScopeReport
 
 
 def _native_key_from_hf(key: str) -> str:
@@ -189,6 +194,16 @@ def create_model_and_carry(config: PretrainConfig, train_metadata: V1DatasetMeta
         if config.hf_weights_from is not None:
             load_hf_weights_before_fsdp(model, config.hf_weights_from)
 
+        trainable_report = apply_trainable_scope(model, config.trainable_scope)
+
+    if not dist.is_initialized() or dist.get_rank() == 0:
+        rendered_report = json.dumps(trainable_report.to_dict(), indent=2, sort_keys=True)
+        print(f"[Trainable scope]\n{rendered_report}")
+        if config.checkpoint_path is not None:
+            scope_output = Path(config.checkpoint_path, "trainable_scope.json")
+            scope_output.parent.mkdir(parents=True, exist_ok=True)
+            scope_output.write_text(rendered_report + "\n")
+
     # ----FSDP----
     # Broadcast buffers
     for buffer in model.buffers():
@@ -202,13 +217,14 @@ def create_model_and_carry(config: PretrainConfig, train_metadata: V1DatasetMeta
     apply_fsdp(model, fwd_bwd_dtype)
 
     # ----Create optimizer----
-    optim = AdamATan2(model.parameters(),
+    trainable_parameters = [parameter for parameter in model.parameters() if parameter.requires_grad]
+    optim = AdamATan2(trainable_parameters,
                       lr=torch.tensor(0.0, dtype=torch.get_default_dtype(), device="cpu"),
                       betas=(config.beta1, config.beta2),
                       weight_decay=config.weight_decay,
                       ema=config.ema)
 
-    return model, carry, optim
+    return model, carry, optim, trainable_report
 
 
 def init_train(config: PretrainConfig, rank: int, world_size: int):
@@ -229,7 +245,7 @@ def init_train(config: PretrainConfig, rank: int, world_size: int):
     train_loader, train_metadata = create_dataloader(config, local_batch_size, drop_last_batch=True,  rank=rank, world_size=world_size)
 
     # Model
-    model, carry, optim = create_model_and_carry(config, train_metadata, local_batch_size)
+    model, carry, optim, trainable_report = create_model_and_carry(config, train_metadata, local_batch_size)
 
     # Train state
     # Estimated total training steps
@@ -252,6 +268,7 @@ def init_train(config: PretrainConfig, rank: int, world_size: int):
         total_steps=total_steps,
         stop_steps=stop_steps,
         grad_accum_steps=grad_accum_steps,
+        trainable_report=trainable_report,
     )
     return train_state, train_loader, train_metadata
 
@@ -497,6 +514,7 @@ def launch(hydra_config: DictConfig):
 
     # Load sync'ed config
     config = load_synced_config(hydra_config, rank=RANK)
+    run_started_at = time.time()
 
     # Seed RNGs to ensure consistency
     torch.random.manual_seed(config.seed + RANK)
@@ -518,11 +536,19 @@ def launch(hydra_config: DictConfig):
 
         wandb.init(project=config.project_name, name=config.run_name, config=config.model_dump() | {"train_metadata": train_metadata.model_dump()},
                    settings=wandb.Settings(_disable_stats=True))  # type: ignore
-        wandb.log({"num_params": sum(x.numel() for x in train_state.model.parameters())}, step=train_state.step)
+        wandb.log({
+            "num_params": train_state.trainable_report.total_parameters,
+            "num_trainable_params": train_state.trainable_report.trainable_parameters,
+            "trainable_fraction": train_state.trainable_report.trainable_fraction,
+        }, step=train_state.step)
         save_code_and_config(config, train_metadata)
 
     # Training Loop
     stop_training = False
+    processed_examples = 0
+    processed_supervised_tokens = 0
+    completed_optimizer_steps = 0
+    accumulated_examples = 0
     requested_milestones = sorted(set(config.milestone_tokens))
     if any(value <= 0 for value in requested_milestones):
         raise ValueError("milestone_tokens entries must all be positive")
@@ -573,6 +599,7 @@ def launch(hydra_config: DictConfig):
                 loss_scale=1.0 / train_state.grad_accum_steps,
                 **train_extra_args,
             )
+            accumulated_examples += int(batch_info["numseqs"])
             if accumulated_metrics is None:
                 accumulated_metrics = metrics
             else:
@@ -584,6 +611,12 @@ def launch(hydra_config: DictConfig):
 
             if accumulation_index == train_state.grad_accum_steps:
                 train_optimizer_step(train_state)
+                assert accumulated_metrics is not None
+                completed_optimizer_steps += 1
+                processed_examples += accumulated_examples * WORLD_SIZE
+                processed_supervised_tokens += int(
+                    accumulated_metrics["loss"][1].detach().item()
+                ) * WORLD_SIZE
                 consumed_tokens = train_state.step * config.global_batch_size
                 if config.save_checkpoint:
                     for milestone in requested_milestones:
@@ -598,6 +631,7 @@ def launch(hydra_config: DictConfig):
                         wandb.log(reduced_metrics | train_extra_args | {"train/lr": lr}, step=train_state.step)
                 accumulated_metrics = None
                 accumulation_index = 0
+                accumulated_examples = 0
 
             if train_state.step >= train_state.stop_steps and accumulation_index == 0:
                 stop_training = True
@@ -607,6 +641,7 @@ def launch(hydra_config: DictConfig):
         if accumulation_index:
             train_state.optim.zero_grad()
             train_state.step -= 1
+            accumulated_examples = 0
             if RANK == 0:
                 print(f"[Train] Dropped {accumulation_index} incomplete accumulation micro-batches at epoch end")
 
@@ -619,8 +654,15 @@ def launch(hydra_config: DictConfig):
         if config.save_checkpoint and ((epoch % config.checkpoint_interval == 0) or (epoch == config.epochs)):
             if config.checkpoint_path is not None:
                 # Save checkpoint
-                dcp.save({"model": train_state.model.state_dict(), "optim": get_optimizer_state_dict(train_state.model, train_state.optim)},  # pyright: ignore[reportPrivateImportUsage]
-                         checkpoint_id=os.path.join(config.checkpoint_path, f"fsdp2_epoch_{epoch}"))
+                checkpoint_state = {"model": train_state.model.state_dict()}
+                if config.save_optimizer_state:
+                    checkpoint_state["optim"] = get_optimizer_state_dict(  # pyright: ignore[reportPrivateImportUsage]
+                        train_state.model, train_state.optim
+                    )
+                dcp.save(
+                    checkpoint_state,
+                    checkpoint_id=os.path.join(config.checkpoint_path, f"fsdp2_epoch_{epoch}"),
+                )
                 # Save carry on all ranks
                 torch.save(train_state.carry, os.path.join(config.checkpoint_path, f"carry_epoch_{epoch}.{RANK}.pt"))
 
@@ -628,6 +670,24 @@ def launch(hydra_config: DictConfig):
             break
 
     # finalize
+    if RANK == 0 and config.checkpoint_path is not None:
+        run_summary = {
+            "optimizer_step": train_state.step,
+            "optimizer_steps_this_invocation": completed_optimizer_steps,
+            "packed_tokens_processed_this_invocation": (
+                completed_optimizer_steps * config.global_batch_size
+            ),
+            "supervised_response_tokens_processed_this_invocation": processed_supervised_tokens,
+            "examples_processed_this_invocation": processed_examples,
+            "wall_time_seconds": time.time() - run_started_at,
+            "peak_cuda_allocated_gib": torch.cuda.max_memory_allocated(DEVICE_ID) / 1024**3,
+            "peak_cuda_reserved_gib": torch.cuda.max_memory_reserved(DEVICE_ID) / 1024**3,
+            "trainable_scope": config.trainable_scope,
+            "trainable_parameters": train_state.trainable_report.trainable_parameters,
+        }
+        Path(config.checkpoint_path, "run_summary.json").write_text(
+            json.dumps(run_summary, indent=2, sort_keys=True) + "\n"
+        )
     if dist.is_initialized():
         dist.destroy_process_group()
     wandb.finish()

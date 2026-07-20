@@ -33,15 +33,15 @@ This fork is designed around a practical workflow:
 | Clean source files | 97,580 train / 211 validation / 185 test |
 | Prepared training examples | 113,736 |
 | Prepared training tokens | 151,642,367 |
-| Pilot continuation pretraining | 100 optimizer steps, 34 min 13 s |
-| Training end-point proxy | loss 1.60564, token accuracy 0.70795 |
-| Base held-out proxy | loss 4.22902, token accuracy 0.38390 |
-| 100-step held-out proxy | loss 2.46446, token accuracy 0.55728 |
+| Completed continuation pretraining | 151.6M packed tokens, one data pass |
+| Frozen HRM-Text held-out result | loss 1.73460, token accuracy 0.71035 |
+| HRM-Code 50M milestone | loss 1.03827, token accuracy 0.78514 |
+| Final HRM-Code held-out result | loss 0.98546, token accuracy 0.79300 |
+| Held-out evaluation size | 296 identical packed batches per checkpoint |
 
-The held-out numbers above are the **last-batch W&B summaries** from identical
-10-batch validation runs, not full-corpus averages. Use the aggregate evaluator
-included below for future claims. The early result is encouraging, but it is not
-yet evidence of functional code correctness or SWE-bench performance.
+These are aggregate teacher-forced next-token metrics on one fixed held-out
+dataset. They establish successful code-domain adaptation, but they are not
+functional code correctness, HumanEval pass@1, or SWE-bench resolution rates.
 
 The full English project review is available as
 [`docs/hrm_code_project_review.tex`](docs/hrm_code_project_review.tex) and a
@@ -62,6 +62,9 @@ compiled PDF under [`output/pdf/`](output/pdf/).
    resumable inventory, download, cleaning, sampling, tokenization, and manifests.
 5. FlashAttention build requirements were removed. This avoids GitHub submodule
    downloads and Hopper-specific build assumptions on AutoDL.
+6. `posttraining/` adds a pinned retrieval-grounded file-localization pipeline,
+   strict Low/Full/High parameter scopes, deterministic generation metrics,
+   noise/evidence controls, frozen-weight audits, and disk-bounded launchers.
 
 ## Repository layout
 
@@ -69,6 +72,10 @@ compiled PDF under [`output/pdf/`](output/pdf/).
 HRM-Code/
 |-- config/cfg_code_cpt.yaml              # single-GPU continuation config
 |-- HRM-code/                              # gated seven-day experiment launcher
+|-- knowledge/                             # reusable engineering knowledge documents
+|-- seeds/                                 # future ideas not yet committed to planning
+|-- posttraining/                          # retrieval-grounded SFT and evaluation
+|-- recipes/                               # approved copyable execution procedures
 |-- models/sdpa_prefixlm.py                # pure PyTorch PrefixLM attention
 |-- scripts/starcoder_pipeline/            # small-disk and GPU workflow
 |-- starcoder_cpu_pipeline/                # staged resumable CPU workflow
@@ -83,6 +90,10 @@ For the current 151.6M-token experiment, start with
 [`HRM-code/README.md`](HRM-code/README.md). It provides the D0 data audit,
 aggregate base/final evaluation, 50M/100M token checkpointing, preflight checks,
 and a single configured launcher.
+
+For retrieval-grounded post-training, start with
+[`posttraining/README.md`](posttraining/README.md), then execute the gated
+[`posttraining localization recipe`](recipes/posttraining_localization_sft.md).
 
 ## End-to-end AutoDL + Aliyun Drive workflow
 
@@ -112,10 +123,10 @@ of downloading another multi-gigabyte wheel:
 
 ```bash
 cd /root/autodl-tmp
-git clone <YOUR_GITHUB_HRM_CODE_URL> HRM-Text
+git clone <YOUR_GITHUB_HRM_CODE_URL> HRM-Code
 python -m venv --system-site-packages hrm-code-env
 source /root/autodl-tmp/hrm-code-env/bin/activate
-python -m pip install -r /root/autodl-tmp/HRM-Text/requirements-autodl.txt
+python -m pip install -r /root/autodl-tmp/HRM-Code/requirements-autodl.txt
 ```
 
 Always launch distributed training with the active interpreter:
@@ -184,7 +195,7 @@ Audit licenses before conversion. The command below reproduces the private pilot
 only; `--licenses unknown` is deliberately explicit.
 
 ```bash
-cd /root/autodl-tmp/HRM-Text
+cd /root/autodl-tmp/HRM-Code
 export PARQUET='/root/autodl-tmp/hrm-code-data/02_clean/hrm_code_pilot_v1/language=*/part-*.parquet'
 export TOKENIZER=/root/autodl-tmp/models/HRM-Text-1B/tokenizer.json
 
@@ -229,7 +240,7 @@ Packed PrefixLM SDPA isolation/causality/backward: OK
 ### 8. Smoke tests and training
 
 ```bash
-export HRM_REPO=/root/autodl-tmp/HRM-Text
+export HRM_REPO=/root/autodl-tmp/HRM-Code
 export HRM_DATA_PATH=/root/autodl-tmp/hrm-code-data/03_ready/hrm_code_train_v1
 export HRM_HF_MODEL=/root/autodl-tmp/models/HRM-Text-1B
 export HRM_CHECKPOINT_ROOT=/root/autodl-tmp/checkpoints/hrm-code

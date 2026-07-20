@@ -34,7 +34,12 @@ class InferenceCheckpoint:
         return self.tokenizer.decode(tokens)  # pyright: ignore[reportReturnType]
 
 
-def inference_load_checkpoint(ckpt_path: str, ckpt_epoch: Optional[int], ckpt_use_ema: bool):
+def inference_load_checkpoint(
+    ckpt_path: str,
+    ckpt_epoch: Optional[int],
+    ckpt_use_ema: bool = False,
+    ckpt_weights_path: Optional[str] = None,
+):
     # Load Checkpoint
     # Load config
     with open(os.path.join(ckpt_path, "all_config.yaml"), "r") as f:
@@ -49,17 +54,27 @@ def inference_load_checkpoint(ckpt_path: str, ckpt_epoch: Optional[int], ckpt_us
         combined_cfg = model_cfg.arch.model_dump() | train_metadata.model_dump() | model_cfg.data.model_dump()
 
         model: nn.Module = model_cls(combined_cfg)
+        carry = model.initial_carry(1, dtype=getattr(torch, model_cfg.fwd_bwd_dtype))  # pyright: ignore[reportCallIssue]
         # Attach loss head
         model = head_cls(model, combined_cfg)
-        # Optimizer (ONLY for loading states)
-        optim = AdamATan2(model.parameters(),
-                        lr=torch.tensor(0.0, dtype=torch.get_default_dtype(), device="cpu"),
-                        betas=(model_cfg.beta1, model_cfg.beta2),
-                        weight_decay=model_cfg.weight_decay,
-                        ema=model_cfg.ema)
+        optim = None
+        if ckpt_use_ema:
+            if model_cfg.ema is None:
+                raise ValueError("ckpt_use_ema=True but the checkpoint config has ema=null")
+            # Optimizer is needed only when explicitly loading EMA state.
+            trainable_parameters = [
+                parameter for parameter in model.parameters() if parameter.requires_grad
+            ]
+            optim = AdamATan2(
+                trainable_parameters,
+                lr=torch.tensor(0.0, dtype=torch.get_default_dtype(), device="cpu"),
+                betas=(model_cfg.beta1, model_cfg.beta2),
+                weight_decay=model_cfg.weight_decay,
+                ema=model_cfg.ema,
+            )
     
     # Detect checkpoint epoch if not specified
-    if ckpt_epoch is None:
+    if ckpt_weights_path is None and ckpt_epoch is None:
         ckpt_files = glob(os.path.join(ckpt_path, "fsdp2_epoch_*"))
         if len(ckpt_files) == 0:
             raise ValueError(f"No checkpoint files found in {ckpt_path}")
@@ -68,14 +83,25 @@ def inference_load_checkpoint(ckpt_path: str, ckpt_epoch: Optional[int], ckpt_us
         print(f"Detected latest checkpoint epoch: {ckpt_epoch}")
 
     # Load checkpoint
-    dcp.load({"model": model.state_dict(), "optim": get_optimizer_state_dict(model, optim)},  # pyright: ignore[reportPrivateImportUsage]
-        checkpoint_id=os.path.join(ckpt_path, f"fsdp2_epoch_{ckpt_epoch}"),
-        no_dist=True  # <--- Critical for single rank loading
+    load_state = {"model": model.state_dict()}
+    if optim is not None:
+        load_state["optim"] = get_optimizer_state_dict(model, optim)
+    checkpoint_id = (
+        ckpt_weights_path
+        if ckpt_weights_path is not None
+        else os.path.join(ckpt_path, f"fsdp2_epoch_{ckpt_epoch}")
     )
-    carry = torch.load(os.path.join(ckpt_path, f"carry_epoch_{ckpt_epoch}.0.pt"), map_location="cuda")
+    dcp.load(
+        load_state,
+        checkpoint_id=checkpoint_id,
+        no_dist=True,  # <--- Critical for single rank loading
+    )
+    carry_path = os.path.join(ckpt_path, f"carry_epoch_{ckpt_epoch}.0.pt")
+    if ckpt_weights_path is None and os.path.isfile(carry_path):
+        carry = torch.load(carry_path, map_location="cuda")
 
     # Use EMA weights
-    if ckpt_use_ema:
+    if ckpt_use_ema and optim is not None:
         optim.swap_ema()
     # Cast to fwd dtype & eval mode
     model = model.to(getattr(torch, model_cfg.fwd_bwd_dtype)).eval()

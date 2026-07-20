@@ -1,5 +1,6 @@
 # VSCode
 .vscode/
+.DS_Store
 # WandB
 /wandb/
 # datasets
@@ -9,6 +10,7 @@
 # old
 /old/
 /experimental/
+/posttraining/config.env
 
 # Byte-compiled / optimized / DLL files
 __pycache__/

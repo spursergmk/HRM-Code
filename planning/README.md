@@ -12,8 +12,13 @@ gates, and reproducible execution steps.
 | [`HYPOTHESES.md`](HYPOTHESES.md) | H1-H3 definitions and falsifiable predictions |
 | [`EXPERIMENT_MATRIX.md`](EXPERIMENT_MATRIX.md) | Model variants, data conditions, metrics, and comparisons |
 | [`DATASET_PLAN.md`](DATASET_PLAN.md) | Current corpus audit, risks, and next dataset versions |
+| [`POSTTRAINING_EXECUTION_PLAN.md`](POSTTRAINING_EXECUTION_PLAN.md) | Retrieval-grounded HRM post-training data, controls, gates, budgets, and deliverables |
+| [`CAREER_PORTFOLIO_STRATEGY.md`](CAREER_PORTFOLIO_STRATEGY.md) | Time-boxed path from summer-school artifact to independently explainable internship evidence |
 | [`STORAGE_STRATEGY.md`](STORAGE_STRATEGY.md) | Small-disk data lifecycle across CPU, cloud, and GPU |
 | [`PRETRAINING_PLAN.md`](PRETRAINING_PLAN.md) | How to produce and select HRM-Code-v0 |
+| [`PARALLEL_WORKSTREAMS.md`](PARALLEL_WORKSTREAMS.md) | Work that can proceed safely while an expensive run is active |
+| [`COT_BASELINE_SELECTION.md`](COT_BASELINE_SELECTION.md) | Meaning, candidates, fairness rules, and smoke gate for the proposal's CoT baseline |
+| [`MATCHED_TRANSFORMER_CONTROL.md`](MATCHED_TRANSFORMER_CONTROL.md) | Practical CoT reference versus same-CPT and from-scratch architecture controls |
 | [`EVALUATION_PROTOCOL.md`](EVALUATION_PROTOCOL.md) | Valid evaluation procedures and metric definitions |
 | [`KNOWLEDGE_DICTIONARY.md`](KNOWLEDGE_DICTIONARY.md) | Concise record of objective concepts asked about |
 | [`ROADMAP.md`](ROADMAP.md) | Ordered phases, gates, and deliverables |
