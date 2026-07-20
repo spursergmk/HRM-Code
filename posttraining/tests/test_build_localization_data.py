@@ -3,6 +3,7 @@ import unittest
 
 from posttraining.build_localization_data import (
     CodeChunk,
+    PackingOverflowError,
     build_noise_chunks,
     pack_chunks,
     parse_file_blocks,
@@ -75,6 +76,18 @@ class LocalizationDataTests(unittest.TestCase):
         )
         self.assertLessEqual(packed.total_tokens, 700)
         self.assertTrue(packed.chunks)
+
+    def test_fixed_prompt_overflow_is_a_rejectable_error(self):
+        with self.assertRaises(PackingOverflowError):
+            pack_chunks(
+                self.tokenizer,
+                "org/repo",
+                "issue" * 100,
+                render_response(["src/a.py"]),
+                [],
+                max_total_tokens=100,
+                special_tokens=4,
+            )
 
     def test_noise_replaces_a_clean_non_gold_chunk(self):
         clean = [

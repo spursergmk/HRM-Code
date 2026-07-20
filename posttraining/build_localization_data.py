@@ -35,6 +35,10 @@ TASK = (
 TRUNCATION_MARKER = "[TRUNCATED TO FIT MODEL CONTEXT]"
 
 
+class PackingOverflowError(ValueError):
+    """The fixed prompt/response alone cannot fit the requested token budget."""
+
+
 @dataclass(frozen=True)
 class CodeChunk:
     path: str
@@ -209,7 +213,9 @@ def pack_chunks(
         tokenizer, instruction, response, special_tokens
     )
     if total > max_total_tokens:
-        raise AssertionError(f"packed sample overflow: {total} > {max_total_tokens}")
+        raise PackingOverflowError(
+            f"packed sample overflow: {total} > {max_total_tokens}"
+        )
     code_tokens = token_len(tokenizer, "\n\n".join(render_chunk(chunk) for chunk in accepted))
     return PackResult(
         instruction=instruction,
@@ -518,15 +524,19 @@ def main() -> None:
                 + response_tokens
                 + 1,
             )
-            clean = pack_chunks(
-                tokenizer,
-                str(source.get("repo", "")),
-                issue,
-                response,
-                chunks,
-                packing_limit,
-                args.special_tokens,
-            )
+            try:
+                clean = pack_chunks(
+                    tokenizer,
+                    str(source.get("repo", "")),
+                    issue,
+                    response,
+                    chunks,
+                    packing_limit,
+                    args.special_tokens,
+                )
+            except PackingOverflowError:
+                rejects["fixed_prompt_or_response_overflow"] += 1
+                continue
             if (
                 clean.instruction_tokens
                 + args.special_tokens
@@ -566,15 +576,19 @@ def main() -> None:
                 }
                 condition_failed = False
                 for name, (condition_chunks, extra) in condition_specs.items():
-                    packed = pack_chunks(
-                        tokenizer,
-                        str(source.get("repo", "")),
-                        issue,
-                        response,
-                        condition_chunks,
-                        clean.total_tokens,
-                        args.special_tokens,
-                    )
+                    try:
+                        packed = pack_chunks(
+                            tokenizer,
+                            str(source.get("repo", "")),
+                            issue,
+                            response,
+                            condition_chunks,
+                            clean.total_tokens,
+                            args.special_tokens,
+                        )
+                    except PackingOverflowError:
+                        condition_failed = True
+                        break
                     if name.startswith("noise"):
                         injected_paths = set(extra["injected_files"])
                         injected_tokens = sum(

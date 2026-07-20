@@ -1,5 +1,24 @@
 # Planning Changelog
 
+## 2026-07-21 - Fixed-prompt overflow made row-local
+
+- Found a source instance whose fixed task, issue, special tokens, and unusually
+  long multi-file JSON target exceeded 4,096 tokens before any code was packed.
+- Changed this expected data-quality boundary from a fatal assertion into the
+  `fixed_prompt_or_response_overflow` rejection reason.
+- Preserved the hard 4K assertion for every accepted row; no sample is silently
+  truncated beyond the declared issue/code rules.
+
+## 2026-07-21 - Inspection iterator shutdown fixed
+
+- Confirmed that the first 20-row inspection artifacts were fully written
+  before a Hugging Face streaming prefetch thread crashed during interpreter
+  shutdown.
+- Changed only the bounded inspection stage to non-streaming loading so early
+  termination cannot leave a background HTTP request alive.
+- Kept the complete build streaming because it naturally exhausts the source
+  split and avoids retaining the complete dataset locally.
+
 ## 2026-07-21 - Post-training repository implemented
 
 - Added a pinned streaming localization-data builder with local BM25 reranking,

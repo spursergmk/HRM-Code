@@ -83,7 +83,10 @@ build_jsonl() {
 }
 
 run_inspect() {
-  build_jsonl "${POST_DATA_ROOT}_inspection" --max-accepted 20
+  # Early termination of a streaming Hugging Face iterator can leave an HTTP
+  # prefetch thread alive during Python shutdown. Non-streaming mode is used
+  # only for the bounded inspection stage; the full build consumes its stream.
+  build_jsonl "${POST_DATA_ROOT}_inspection" --max-accepted 20 --no-streaming
   echo "Inspect: ${POST_DATA_ROOT}_inspection/inspection.jsonl"
 }
 
