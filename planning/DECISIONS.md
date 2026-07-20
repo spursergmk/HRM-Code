@@ -5,6 +5,20 @@ Only accepted choices belong here. Proposed alternatives remain in
 
 ## 2026-07-21
 
+### D019: Preserve clean dev and pair each control on its eligible subset
+
+**Decision:** Keep every deterministic clean dev row that passes gold-file
+coverage. Construct oracle, noise25, noise50, and evidence-ablation rows
+independently; each control is evaluated only on IDs for which it is valid and
+is paired against those same IDs' clean prompts. Require at least 50 clean dev
+rows and 10 rows per control before training.
+
+**Reason:** Requiring every clean dev row to support every control reduced about
+222 clean candidates to roughly 10 joint survivors. That makes the primary
+clean Recall@5 and bootstrap interval unusable. Eligible-subset pairing keeps
+the main dev set statistically useful without comparing a control against a
+different clean population.
+
 ### D018: Increase the pre-training internal-dev candidate ratio to 10%
 
 **Decision:** Before any post-training, rebuild localization data with a 10%

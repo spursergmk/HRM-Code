@@ -35,6 +35,11 @@ audit evidence coverage. It uses only the declared training split, creates a
 stable hash-based internal dev subset, and rejects training/dev rows whose gold
 files do not survive clean 4K packing.
 
+All clean dev rows are retained for the primary metric. A control condition is
+kept only when it can be constructed validly from that row; its effect is then
+paired against the same instance's clean prediction. The manifest requires at
+least 50 clean dev rows and 10 rows for each control.
+
 The exact HRM tokenizer is applied after final serialization. Training samples
 must fit 4,096 stored tokens, while generation prompts additionally reserve 128
 tokens for output. Every accepted row records source revision, instance ID,

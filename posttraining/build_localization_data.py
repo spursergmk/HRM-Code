@@ -458,6 +458,8 @@ def main() -> None:
     parser.add_argument("--generation-reserve", type=int, default=128)
     parser.add_argument("--dev-ratio", type=float, default=0.10)
     parser.add_argument("--noise-ratio-tolerance", type=float, default=0.20)
+    parser.add_argument("--min-dev-samples", type=int, default=50)
+    parser.add_argument("--min-control-samples", type=int, default=10)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--max-accepted", type=int)
     parser.add_argument("--max-source-rows", type=int)
@@ -498,6 +500,7 @@ def main() -> None:
     handles = {name: path.open("w", encoding="utf-8") for name, path in paths.items()}
     rejects: Counter[str] = Counter()
     accepted: Counter[str] = Counter()
+    condition_accepted: Counter[str] = Counter()
     token_totals: Counter[str] = Counter()
     supervised_token_totals: Counter[str] = Counter()
     source_rows = 0
@@ -584,17 +587,24 @@ def main() -> None:
                 ablation_chunks = [chunk for chunk in chunks if chunk.path not in gold_set]
                 noise25 = build_noise_chunks(tokenizer, clean.chunks, chunks, gold_set, 0.25)
                 noise50 = build_noise_chunks(tokenizer, clean.chunks, chunks, gold_set, 0.50)
-                if not oracle_chunks or noise25 is None or noise50 is None:
-                    rejects["dev_missing_control_context"] += 1
-                    continue
-
                 condition_specs = {
                     "oracle": (oracle_chunks, {}),
                     "ablation": (ablation_chunks, {"gold_evidence_removed": True}),
-                    "noise25": (noise25[0], {"requested_injected_noise_ratio": 0.25, "injected_files": noise25[1]}),
-                    "noise50": (noise50[0], {"requested_injected_noise_ratio": 0.50, "injected_files": noise50[1]}),
                 }
-                condition_failed = False
+                if noise25 is None:
+                    rejects["dev_noise25_unavailable"] += 1
+                else:
+                    condition_specs["noise25"] = (
+                        noise25[0],
+                        {"requested_injected_noise_ratio": 0.25, "injected_files": noise25[1]},
+                    )
+                if noise50 is None:
+                    rejects["dev_noise50_unavailable"] += 1
+                else:
+                    condition_specs["noise50"] = (
+                        noise50[0],
+                        {"requested_injected_noise_ratio": 0.50, "injected_files": noise50[1]},
+                    )
                 for name, (condition_chunks, extra) in condition_specs.items():
                     try:
                         packed = pack_chunks(
@@ -607,8 +617,8 @@ def main() -> None:
                             args.special_tokens,
                         )
                     except PackingOverflowError:
-                        condition_failed = True
-                        break
+                        rejects[f"dev_{name}_overflow"] += 1
+                        continue
                     if name.startswith("noise"):
                         injected_paths = set(extra["injected_files"])
                         injected_tokens = sum(
@@ -625,8 +635,8 @@ def main() -> None:
                             or abs(achieved_ratio - requested_ratio) > args.noise_ratio_tolerance
                             or not set(gold_files).issubset({chunk.path for chunk in packed.chunks})
                         ):
-                            condition_failed = True
-                            break
+                            rejects[f"dev_{name}_unmatched"] += 1
+                            continue
                     condition_rows[name] = canonical_row(
                         source,
                         split,
@@ -639,16 +649,13 @@ def main() -> None:
                         patch,
                         extra,
                     )
-                if condition_failed:
-                    rejects["dev_unmatched_noise_condition"] += 1
-                    continue
-
             write_jsonl(handles[split], clean_row)
             if accepted.total() < 20:
                 write_jsonl(handles["inspection"], clean_row)
             if is_dev:
                 for name, row in condition_rows.items():
                     write_jsonl(handles[name], row)
+                    condition_accepted[name] += 1
             accepted[split] += 1
             token_totals[split] += clean.total_tokens
             supervised_token_totals[split] += clean.response_tokens + 1
@@ -660,8 +667,16 @@ def main() -> None:
             handle.close()
 
     file_hashes = {str(path.relative_to(args.output)): sha256_file(path) for path in paths.values()}
+    required_conditions = ("clean", "oracle", "noise25", "noise50", "ablation")
     has_required_splits = accepted["train"] > 0 and (
-        args.max_accepted is not None or accepted["dev"] > 0
+        args.max_accepted is not None
+        or (
+            accepted["dev"] >= args.min_dev_samples
+            and all(
+                condition_accepted[name] >= args.min_control_samples
+                for name in required_conditions
+            )
+        )
     )
     manifest = {
         "status": "pass" if has_required_splits else "fail",
@@ -680,8 +695,11 @@ def main() -> None:
         "noise_ratio_tolerance": args.noise_ratio_tolerance,
         "seed": args.seed,
         "require_all_gold": args.require_all_gold,
+        "minimum_dev_samples": args.min_dev_samples,
+        "minimum_control_samples": args.min_control_samples,
         "source_rows_seen": source_rows,
         "accepted": dict(accepted),
+        "condition_accepted": dict(condition_accepted),
         "rejected": dict(rejects),
         "packed_tokens": dict(token_totals),
         "supervised_response_tokens": dict(supervised_token_totals),

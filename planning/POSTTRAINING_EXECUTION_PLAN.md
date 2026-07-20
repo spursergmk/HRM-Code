@@ -170,6 +170,12 @@ checkpoint:
 4. **Noise 50%:** same construction at 50%.
 5. **Evidence ablation:** remove decisive gold-file chunks.
 
+Retain all eligible clean dev instances for the primary metric. Because some
+repositories do not contain enough distinct candidate files for valid matched
+noise, construct each control on its eligible subset and compare it only with
+the same IDs' clean prompts using paired differences and bootstrap intervals.
+Never compare a control aggregate with an unmatched clean population.
+
 Noise is a token ratio, not a number-of-files ratio. Evaluation builders must
 be deterministic from `(instance_id, condition, seed)` and must verify that the
 gold evidence is retained for the noisy conditions and absent for ablation.

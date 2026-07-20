@@ -59,6 +59,7 @@ def main() -> None:
     base_clean = runs["frozen"]["clean"] if "frozen" in runs else None
     deltas = {}
     paired_clean_deltas = {}
+    within_run_condition_effects = {}
     if base_clean is not None:
         frozen_predictions = read_predictions(run_directories["frozen"], "clean")
         for name, payload in runs.items():
@@ -66,12 +67,6 @@ def main() -> None:
                 metric: payload["clean"][metric] - base_clean[metric]
                 for metric in ("recall_at_1", "recall_at_5", "f1", "valid_json")
             }
-            deltas[name]["noise25_recall5_drop"] = (
-                payload["noise25"]["recall_at_5"] - payload["clean"]["recall_at_5"]
-            )
-            deltas[name]["noise50_recall5_drop"] = (
-                payload["noise50"]["recall_at_5"] - payload["clean"]["recall_at_5"]
-            )
             predictions = read_predictions(run_directories[name], "clean")
             if set(predictions) != set(frozen_predictions):
                 raise SystemExit(f"clean instance IDs differ for run {name}")
@@ -87,6 +82,27 @@ def main() -> None:
                 ),
                 "instances": len(differences),
             }
+            within_run_condition_effects[name] = {}
+            for condition in ("oracle", "noise25", "noise50", "ablation"):
+                condition_predictions = read_predictions(run_directories[name], condition)
+                if not set(condition_predictions).issubset(predictions):
+                    raise SystemExit(
+                        f"{condition} contains IDs absent from clean for run {name}"
+                    )
+                condition_differences = [
+                    condition_predictions[instance_id]["recall_at_5"]
+                    - predictions[instance_id]["recall_at_5"]
+                    for instance_id in sorted(condition_predictions)
+                ]
+                within_run_condition_effects[name][condition] = {
+                    "paired_recall_at_5_difference": (
+                        sum(condition_differences) / len(condition_differences)
+                    ),
+                    "bootstrap_95": paired_interval(
+                        condition_differences, args.bootstrap_samples, args.seed
+                    ),
+                    "instances": len(condition_differences),
+                }
 
     retention_guardrails = {}
     if "frozen" in retention:
@@ -106,6 +122,7 @@ def main() -> None:
         "runs": runs,
         "deltas_from_frozen": deltas,
         "paired_clean_recall5_deltas": paired_clean_deltas,
+        "within_run_paired_condition_effects": within_run_condition_effects,
         "retention": retention,
         "retention_guardrails": retention_guardrails,
         "instance_counts": instance_counts,

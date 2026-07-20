@@ -1,5 +1,14 @@
 # Planning Changelog
 
+## 2026-07-21 - Control conditions changed to paired eligible subsets
+
+- Rejected the technically passing but scientifically weak build with only
+  about 10 jointly eligible dev instances.
+- Preserved all clean dev rows and made each oracle/noise/ablation control an
+  independently eligible subset of clean dev.
+- Added paired within-instance control effects and bootstrap intervals, plus
+  hard gates of 50 clean dev and 10 examples per control.
+
 ## 2026-07-21 - Dev/control data gate repaired
 
 - Rejected the failed 1,813-train/0-dev build rather than training without a
