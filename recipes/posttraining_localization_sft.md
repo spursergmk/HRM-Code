@@ -128,6 +128,30 @@ automatically evaluated on the same held-out V1 dataset after each main run.
 
 ## Monitoring
 
+## Unattended overnight execution
+
+Use this only after reviewing `posttraining/config.env` and the earlier
+inspection sample:
+
+```bash
+cd /root/autodl-tmp/HRM-Code
+source /root/autodl-tmp/hrm-code-env/bin/activate
+bash posttraining/overnight.sh
+```
+
+The script retries a complete data rebuild across configured/mirror/official
+Hub endpoints, but never retries past a data-quality failure into training.
+Progress and terminal status are written to:
+
+```bash
+tail -f /root/autodl-tmp/results/hrm-code-posttraining/overnight/overnight.log
+cat /root/autodl-tmp/results/hrm-code-posttraining/overnight/status.tsv
+```
+
+It removes only generated post-training data, overfit data, and ephemeral
+post-training checkpoints before rebuilding. The HRM-Code continuation-
+pretraining checkpoint is not in that deletion scope.
+
 Run the long command in `tmux`, then use a second shell:
 
 ```bash

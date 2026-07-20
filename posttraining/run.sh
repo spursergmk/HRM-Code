@@ -38,7 +38,7 @@ source "$HRM_ENV/bin/activate"
 cd "$HRM_REPO"
 export WANDB_MODE="${WANDB_MODE:-offline}"
 export PYTORCH_CUDA_ALLOC_CONF="${PYTORCH_CUDA_ALLOC_CONF:-expandable_segments:True}"
-export HF_ENDPOINT="${HF_ENDPOINT:-https://hf-mirror.com}"
+export HF_ENDPOINT="${POST_HF_ENDPOINT_OVERRIDE:-${HF_ENDPOINT:-https://hf-mirror.com}}"
 mkdir -p "$POST_CHECKPOINT_ROOT" "$POST_RESULTS"
 
 ceil_steps() {
@@ -93,6 +93,11 @@ run_inspect() {
 run_build() {
   build_jsonl "$POST_DATA_ROOT"
   python -m json.tool "$POST_DATA_ROOT/manifest.json"
+  python "$script_dir/validate_localization_data.py" \
+    --data "$POST_DATA_ROOT" \
+    --minimum-train-tokens "${POST_MAIN_TOKENS:-5000000}" \
+    --minimum-dev 50 \
+    --minimum-control 10
 }
 
 run_prepare() {

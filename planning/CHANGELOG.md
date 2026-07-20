@@ -370,6 +370,15 @@
 
 ## 2026-07-19 - Current dataset audit and improvement plan
 
+## 2026-07-21 - Gated overnight post-training automation
+
+- Added a single unattended runner from data rebuild through final comparison.
+- Added complete-build network retries and a process lock.
+- Added a fail-closed deep data gate for hashes, token budgets, response/gold
+  agreement, split isolation, and minimum evaluation sizes.
+- Scoped automatic cleanup to regenerated post-training data and ephemeral
+  checkpoints; protected base CPT and existing main checkpoints.
+
 - Recorded explicit approval of the aggregate-validation operation.
 - Documented the current StarCoderData-derived corpus, implemented cleaning,
   repository split, PrefixLM conversion, statistics, and license limitation.

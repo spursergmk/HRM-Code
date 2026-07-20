@@ -269,3 +269,15 @@ leakage. Otherwise rebuild the affected data and revise the schedule.
 and add new variables, while blindly training known-invalid data would make
 downstream results uninterpretable. Audit-first is the smallest defensible
 compromise.
+
+### D020: Fail-closed unattended post-training
+
+**Decision:** Permit an overnight end-to-end run only through a locked runner
+that rebuilds and deeply validates the data before training. Stop on any failed
+stage, require at least 5M packed train tokens, 50 clean dev examples, and 10
+examples per control, and refuse to overwrite existing main checkpoints.
+
+**Reason:** Unattended compute is useful only if transient download failures do
+not create partial data and weak evaluation data cannot silently advance into
+expensive training. Automatic cleanup must remain limited to reproducible
+post-training intermediates.

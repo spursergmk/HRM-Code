@@ -57,6 +57,8 @@ token counts, retained/truncated files, evidence coverage, condition, and SHA256
 | `select_pilot.py` | Select LR from internal clean-dev metrics only |
 | `compare_results.py` | Aggregate model, noise, and retention comparisons |
 | `run.sh` | Gated server launcher |
+| `overnight.sh` | Locked, retrying, fail-closed end-to-end overnight runner |
+| `validate_localization_data.py` | Deep JSONL, hash, split, token-budget, and sample-count gate |
 | `config.env.example` | Server paths and frozen hyperparameters |
 | `tests/` | Unit tests for packing, parsing, metrics, and parameter scopes |
 
@@ -83,3 +85,20 @@ a server with about 33 GiB free disk.
 
 The complete copyable procedure is in
 [`recipes/posttraining_localization_sft.md`](../recipes/posttraining_localization_sft.md).
+
+## Unattended overnight run
+
+After `config.env` has been reviewed, the full gated sequence can be run with:
+
+```bash
+bash posttraining/overnight.sh
+```
+
+The runner performs preflight and unit checks, rebuilds generated localization
+data with up to three endpoint attempts, verifies hashes, split isolation,
+token limits, targets, and minimum sample counts, then runs preparation,
+smoke/overfit tests, all pilot and main variants, and comparison. Any failed
+gate stops the pipeline. It deletes only regenerated post-training data and
+ephemeral post-training checkpoints; it does not touch the base continuation-
+pretraining checkpoint. It also refuses to overwrite an existing `main_*`
+post-training checkpoint.
