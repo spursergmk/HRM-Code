@@ -87,6 +87,9 @@ class PretrainConfig(pydantic.BaseModel):
     eval_steps: Optional[int] = None  # Fixed number of packed validation batches
     metrics_output: Optional[str] = None
     milestone_tokens: list[int] = pydantic.Field(default_factory=list)  # Save at first step crossing each token count
+    initial_step: int = 0  # Global optimizer step represented by a weights-only recovery snapshot
+    skip_data_steps: int = 0  # Deterministically consume this many optimizer steps of the epoch without training
+    optimizer_reset_warmup_steps: int = 0  # Warm up a reset optimizer after weights-only recovery
 
 
 @dataclass
@@ -231,12 +234,21 @@ def init_train(config: PretrainConfig, rank: int, world_size: int):
     # Train state
     # Estimated total training steps
     total_steps = int(config.epochs * train_metadata.total_length // config.global_batch_size)
-    stop_steps = min(total_steps, config.max_steps) if config.max_steps is not None else total_steps
+    if config.initial_step < 0 or config.initial_step > total_steps:
+        raise ValueError(f"initial_step must be in [0, {total_steps}]")
+    if config.skip_data_steps < 0 or config.skip_data_steps > total_steps:
+        raise ValueError(f"skip_data_steps must be in [0, {total_steps}]")
+    if config.optimizer_reset_warmup_steps < 0:
+        raise ValueError("optimizer_reset_warmup_steps must be non-negative")
+    stop_steps = (
+        min(total_steps, config.initial_step + config.max_steps)
+        if config.max_steps is not None else total_steps
+    )
     train_state = TrainState(
         model=model,
         carry=carry,
         optim=optim,
-        step=0,
+        step=config.initial_step,
         total_steps=total_steps,
         stop_steps=stop_steps,
         grad_accum_steps=grad_accum_steps,
@@ -252,6 +264,12 @@ def update_lr(config: PretrainConfig, train_state: TrainState) -> float:
         schedule_span = max(1, train_state.total_steps - config.lr_warmup_steps)
         progress = (train_state.step - config.lr_warmup_steps) / schedule_span
         lr = config.lr * (config.lr_min_ratio + max(0.0, (1 - config.lr_min_ratio) * 0.5 * (1.0 + math.cos(math.pi * progress))))
+
+    # A weights-only recovery has no Adam moments. Ramp the original global
+    # schedule back in rather than applying its mid-run LR on the first update.
+    recovery_step = train_state.step - config.initial_step
+    if config.initial_step > 0 and config.optimizer_reset_warmup_steps > 0:
+        lr *= min(1.0, recovery_step / config.optimizer_reset_warmup_steps)
 
     tensor_lr = torch.tensor(lr, dtype=torch.get_default_dtype(), device="cpu")
     for param_group in train_state.optim.param_groups:
@@ -496,11 +514,11 @@ def launch(hydra_config: DictConfig):
     # Progress bar and logger
     progress_bar = None
     if RANK == 0:
-        progress_bar = tqdm.tqdm(total=train_state.stop_steps)
+        progress_bar = tqdm.tqdm(total=train_state.stop_steps, initial=train_state.step)
 
         wandb.init(project=config.project_name, name=config.run_name, config=config.model_dump() | {"train_metadata": train_metadata.model_dump()},
                    settings=wandb.Settings(_disable_stats=True))  # type: ignore
-        wandb.log({"num_params": sum(x.numel() for x in train_state.model.parameters())}, step=0)
+        wandb.log({"num_params": sum(x.numel() for x in train_state.model.parameters())}, step=train_state.step)
         save_code_and_config(config, train_metadata)
 
     # Training Loop
@@ -508,7 +526,17 @@ def launch(hydra_config: DictConfig):
     requested_milestones = sorted(set(config.milestone_tokens))
     if any(value <= 0 for value in requested_milestones):
         raise ValueError("milestone_tokens entries must all be positive")
-    saved_milestones: set[int] = set()
+    saved_milestones: set[int] = {
+        milestone for milestone in requested_milestones
+        if milestone <= config.initial_step * config.global_batch_size
+    }
+    skip_micro_batches = config.skip_data_steps * train_state.grad_accum_steps
+    skipped_micro_batches = 0
+    if RANK == 0 and skip_micro_batches:
+        print(
+            f"[Recovery] Skipping {config.skip_data_steps} optimizer steps "
+            f"({skip_micro_batches} packed micro-batches) to restore the data cursor"
+        )
     for epoch in range(1, config.epochs + 1):
         print (f"[Rank {RANK}, World Size {WORLD_SIZE}]: Epoch {epoch}")
 
@@ -519,6 +547,18 @@ def launch(hydra_config: DictConfig):
         lr = 0.0
         train_extra_args = {}
         for batch, batch_info in train_loader:
+            if skipped_micro_batches < skip_micro_batches:
+                skipped_micro_batches += 1
+                if RANK == 0:
+                    report_interval = max(1, skip_micro_batches // 10)
+                    if skipped_micro_batches % report_interval == 0:
+                        print(
+                            f"[Recovery] Data skip {skipped_micro_batches}/"
+                            f"{skip_micro_batches} micro-batches"
+                        )
+                    if skipped_micro_batches == skip_micro_batches:
+                        print("[Recovery] Data cursor restored; optimizer updates resume now")
+                continue
             if accumulation_index == 0:
                 if train_state.step >= train_state.stop_steps:
                     stop_training = True

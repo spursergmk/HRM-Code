@@ -116,6 +116,23 @@ checkpoints/hrm-code/full/
 `-- carry_epoch_1.0.pt
 ```
 
+## Recovery from a weights-only milestone
+
+If an instance stops after a completed weights-only milestone but before the
+final epoch checkpoint, do not use `resume_from`. Use the recovery entry point:
+
+```bash
+bash HRM-code/recover_from_weights.sh \
+  /path/to/fsdp2_tokens_50000000_step_1526 \
+  1526
+```
+
+It loads the model snapshot, deterministically skips the matching prefix of the
+prepared epoch, resets Adam state, applies a 50-step recovery warmup, and
+continues the original global step/LR schedule. This is a disclosed warm-start
+recovery, not exact resume: optimizer moments and RNG state were not stored.
+Use a separate recovery log and retain the pre-interruption configuration.
+
 At a global token batch of 32,768, 50M and 100M are first crossed at steps
 1,526 and 3,052. With the current trainer's complete-batch policy, the
 151,642,367-token dataset yields 4,627 optimizer steps and consumes 151,617,536
@@ -126,7 +143,7 @@ metadata records the exact step and approximate consumed-token count.
 
 - Compare aggregate validation loss and token accuracy in `comparison.json`.
 - These are next-token metrics, not pass@1 and not SWE-bench resolution rate.
-- Run HumanEval/MBPP generation and execution before claiming better functional
+- Run HumanEval generation and execution before claiming better functional
   code generation.
 - Keep the final test split untouched while selecting checkpoints.
 
