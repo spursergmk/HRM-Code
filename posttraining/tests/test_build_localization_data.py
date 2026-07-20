@@ -89,6 +89,20 @@ class LocalizationDataTests(unittest.TestCase):
                 special_tokens=4,
             )
 
+    def test_long_single_line_uses_token_prefix_fallback(self):
+        packed = pack_chunks(
+            self.tokenizer,
+            "org/repo",
+            "short issue",
+            render_response(["src/a.py"]),
+            [CodeChunk("src/a.py", "x" * 1000, 0)],
+            max_total_tokens=500,
+            special_tokens=4,
+        )
+        self.assertEqual(len(packed.chunks), 1)
+        self.assertTrue(packed.chunks[0].truncated)
+        self.assertLessEqual(packed.total_tokens, 500)
+
     def test_noise_replaces_a_clean_non_gold_chunk(self):
         clean = [
             CodeChunk("gold.py", "1 gold", 0),

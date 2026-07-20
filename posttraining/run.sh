@@ -77,7 +77,7 @@ build_jsonl() {
     --output "$output" \
     --max-total-tokens "${POST_MAX_CONTEXT:-4096}" \
     --generation-reserve "${POST_MAX_GENERATION:-128}" \
-    --dev-ratio "${POST_DEV_RATIO:-0.02}" \
+    --dev-ratio "${POST_DEV_RATIO:-0.10}" \
     --seed "${POST_SEED:-42}" \
     "$@"
 }

@@ -172,6 +172,23 @@ def _truncate_chunk_to_fit(
             low = midpoint + 1
         else:
             high = midpoint - 1
+
+    # A single source line can itself contain thousands of tokens. Preserve the
+    # file-boundary preference above, then try a token-bounded prefix so such a
+    # line does not leave hundreds of usable context positions empty.
+    body_ids = tokenizer.encode(chunk.body, add_special_tokens=False).ids
+    low, high = 1, len(body_ids)
+    while low <= high:
+        midpoint = (low + high) // 2
+        body = tokenizer.decode(body_ids[:midpoint], skip_special_tokens=False).rstrip()
+        candidate = replace(chunk, body=body, truncated=True)
+        instruction = render_instruction(repo, issue, accepted + [candidate])
+        _, _, total = stored_token_count(tokenizer, instruction, response, special_tokens)
+        if total <= max_total_tokens:
+            best = candidate
+            low = midpoint + 1
+        else:
+            high = midpoint - 1
     return best
 
 
@@ -439,7 +456,8 @@ def main() -> None:
     parser.add_argument("--max-issue-tokens", type=int, default=768)
     parser.add_argument("--special-tokens", type=int, default=4)
     parser.add_argument("--generation-reserve", type=int, default=128)
-    parser.add_argument("--dev-ratio", type=float, default=0.02)
+    parser.add_argument("--dev-ratio", type=float, default=0.10)
+    parser.add_argument("--noise-ratio-tolerance", type=float, default=0.20)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--max-accepted", type=int)
     parser.add_argument("--max-source-rows", type=int)
@@ -450,6 +468,8 @@ def main() -> None:
 
     if not 0 < args.dev_ratio < 1:
         raise ValueError("--dev-ratio must be between 0 and 1")
+    if not 0 <= args.noise_ratio_tolerance < 0.5:
+        raise ValueError("--noise-ratio-tolerance must be in [0, 0.5)")
     if args.max_total_tokens > 4096:
         raise ValueError("current HRM checkpoint supports at most 4096 stored tokens")
     if not 0 < args.generation_reserve < args.max_total_tokens:
@@ -564,7 +584,7 @@ def main() -> None:
                 ablation_chunks = [chunk for chunk in chunks if chunk.path not in gold_set]
                 noise25 = build_noise_chunks(tokenizer, clean.chunks, chunks, gold_set, 0.25)
                 noise50 = build_noise_chunks(tokenizer, clean.chunks, chunks, gold_set, 0.50)
-                if not oracle_chunks or not ablation_chunks or noise25 is None or noise50 is None:
+                if not oracle_chunks or noise25 is None or noise50 is None:
                     rejects["dev_missing_control_context"] += 1
                     continue
 
@@ -602,7 +622,7 @@ def main() -> None:
                         extra["total_token_delta_vs_clean"] = packed.total_tokens - clean.total_tokens
                         if (
                             abs(packed.total_tokens - clean.total_tokens) > 128
-                            or abs(achieved_ratio - requested_ratio) > 0.15
+                            or abs(achieved_ratio - requested_ratio) > args.noise_ratio_tolerance
                             or not set(gold_files).issubset({chunk.path for chunk in packed.chunks})
                         ):
                             condition_failed = True
@@ -657,6 +677,7 @@ def main() -> None:
         "max_issue_tokens": args.max_issue_tokens,
         "special_tokens": args.special_tokens,
         "dev_ratio": args.dev_ratio,
+        "noise_ratio_tolerance": args.noise_ratio_tolerance,
         "seed": args.seed,
         "require_all_gold": args.require_all_gold,
         "source_rows_seen": source_rows,

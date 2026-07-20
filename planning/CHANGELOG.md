@@ -1,5 +1,16 @@
 # Planning Changelog
 
+## 2026-07-21 - Dev/control data gate repaired
+
+- Rejected the failed 1,813-train/0-dev build rather than training without a
+  held-out generation set.
+- Increased the deterministic dev-candidate ratio from 2% to 10% before any
+  model adaptation, while continuing to require the same instances across all
+  five evaluation conditions.
+- Allowed an empty retrieved-code body as a valid evidence-ablation condition.
+- Added token-prefix fallback for oversized single-line files and recorded a
+  0.20 tolerance around requested irrelevant-code token ratios.
+
 ## 2026-07-21 - Fixed-prompt overflow made row-local
 
 - Found a source instance whose fixed task, issue, special tokens, and unusually

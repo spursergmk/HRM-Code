@@ -5,6 +5,19 @@ Only accepted choices belong here. Proposed alternatives remain in
 
 ## 2026-07-21
 
+### D018: Increase the pre-training internal-dev candidate ratio to 10%
+
+**Decision:** Before any post-training, rebuild localization data with a 10%
+hash-based dev-candidate ratio, while retaining only dev rows for which all
+clean/oracle/noise25/noise50/ablation conditions can be constructed. Keep the
+remaining accepted clean rows in train.
+
+**Reason:** With the original 2% ratio, all roughly 41 candidate rows failed
+the strict matched-control construction, yielding 1,813 train rows but zero dev
+rows. A larger predeclared candidate pool is required for a usable paired
+evaluation set; this change occurs before training and does not inspect model
+outcomes.
+
 ### D017: Use evaluated model-only checkpoints for post-training
 
 **Decision:** Save post-training checkpoints without optimizer state, rotate
