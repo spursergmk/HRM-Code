@@ -46,6 +46,19 @@ diff --git a/src/a.py b/src/a.py
         self.assertFalse(valid)
         self.assertIn("missing_diff_header", failures)
 
+    def test_rejects_hunk_count_mismatch(self):
+        malformed = """diff --git a/a.py b/a.py
+--- a/a.py
++++ b/a.py
+@@ -1 +1 @@
+-old
++new
++extra
+"""
+        valid, failures, _ = validate_unified_diff(malformed)
+        self.assertFalse(valid)
+        self.assertIn("hunk_line_count_mismatch", failures)
+
     def test_stratified_sets_are_deterministic_and_capped(self):
         rows = [
             {"instance_id": f"id-{i}", "repo": f"repo-{i % 3}"}

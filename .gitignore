@@ -11,6 +11,7 @@
 /old/
 /experimental/
 /posttraining/config.env
+/downstream/config.env
 
 # Byte-compiled / optimized / DLL files
 __pycache__/

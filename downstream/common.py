@@ -143,6 +143,9 @@ def make_patch_prompt(
 
 DIFF_START = re.compile(r"(?m)^diff --git a/[^\n]+ b/[^\n]+$")
 DIFF_HEADER = re.compile(r"(?m)^diff --git a/([^\n]+) b/([^\n]+)$")
+HUNK_HEADER = re.compile(
+    r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@(?: .*)?$"
+)
 
 
 def extract_unified_diff(text: str) -> str:
@@ -183,8 +186,38 @@ def validate_unified_diff(patch: str) -> tuple[bool, list[str], list[str]]:
                 paths.append(path)
         if old.startswith("/tmp/") or new.startswith("/tmp/"):
             failures.append("absolute_path")
-    if "\n@@ " not in "\n" + patch:
+    lines = patch.splitlines()
+    hunk_indices = [index for index, line in enumerate(lines) if line.startswith("@@")]
+    if not hunk_indices:
         failures.append("missing_hunk")
+    for position, start in enumerate(hunk_indices):
+        match = HUNK_HEADER.fullmatch(lines[start])
+        if match is None:
+            failures.append("invalid_hunk_header")
+            continue
+        old_expected = int(match.group(2) or "1")
+        new_expected = int(match.group(4) or "1")
+        end = len(lines)
+        for candidate in range(start + 1, len(lines)):
+            if lines[candidate].startswith("@@") or lines[candidate].startswith("diff --git "):
+                end = candidate
+                break
+        old_seen = new_seen = 0
+        invalid_body = False
+        for line in lines[start + 1:end]:
+            if line.startswith("\\ No newline at end of file"):
+                continue
+            if not line or line[0] not in " +-":
+                invalid_body = True
+                continue
+            if line[0] in " -":
+                old_seen += 1
+            if line[0] in " +":
+                new_seen += 1
+        if invalid_body:
+            failures.append("invalid_hunk_body")
+        if old_seen != old_expected or new_seen != new_expected:
+            failures.append("hunk_line_count_mismatch")
     return not failures, sorted(set(failures)), paths
 
 

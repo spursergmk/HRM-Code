@@ -152,9 +152,11 @@ bash downstream/run.sh patch-prepare
 
 Pass only if train >=200, dev >=20, train/dev instance overlap is zero,
 `test_split_used=false`, `test_patch_used=false`, every target is a valid
-unified diff, and each complete instruction/response is <=4,096 tokens. Manually
-inspect at least 20 rows for coherent issue/context/patch alignment and absence
-of hidden test text.
+unified diff, and each complete instruction/response is <=4,096 tokens. Check
+wrappers at line level: Markdown fences inside added/removed documentation lines
+are legitimate patch content and must not be rejected merely because the string
+` ``` ` occurs. Manually inspect at least 20 rows for coherent
+issue/context/patch alignment and absence of hidden test text.
 
 ## 8. Trainer gates and LR pilots
 
@@ -200,24 +202,37 @@ python scripts/prepare_sft_data.py \
   --output /root/autodl-tmp/hrm-code-data/07_ready/patch_overfit16 \
   --epochs 20 --seed 42 --context-size 4097
 
+export PATCH_EVAL_DATA=/root/autodl-tmp/hrm-code-data/06_patch_sft/patch_overfit16/train.jsonl
+export EVAL_LABEL=patch_overfit16_before
+export PATCH_EVAL_LABEL=patch_overfit16_before
+export EVAL_CHECKPOINT=/root/autodl-tmp/checkpoints/hrm-code-posttraining/main_low
+export EVAL_EPOCH=1
+unset EVAL_WEIGHTS
+bash downstream/run.sh patch-eval
+
 export PATCH_TRAIN_DATA=/root/autodl-tmp/hrm-code-data/07_ready/patch_overfit16
 export PATCH_EPOCHS=20 PATCH_SCOPE=low PATCH_LR=3e-5 PATCH_MAX_STEPS=50
+export PATCH_CHECKPOINT_INTERVAL=17 PATCH_SAVE_OPTIMIZER_STATE=false
 export PATCH_RUN_NAME=patch_overfit16_low
 bash downstream/run.sh patch-train
 
 export PATCH_EVAL_DATA=/root/autodl-tmp/hrm-code-data/06_patch_sft/patch_overfit16/train.jsonl
 export EVAL_LABEL=patch_overfit16_low
+export PATCH_EVAL_LABEL=patch_overfit16_after
 export EVAL_CHECKPOINT=/root/autodl-tmp/checkpoints/hrm-code-patch-sft/patch_overfit16_low
 export EVAL_WEIGHTS="$(find "$EVAL_CHECKPOINT" -maxdepth 1 -type d \
   -name 'fsdp2_epoch_*' | sort -V | tail -1)"
 unset EVAL_EPOCH
 bash downstream/run.sh patch-eval
-unset PATCH_TRAIN_DATA PATCH_EPOCHS PATCH_EVAL_DATA
+unset PATCH_TRAIN_DATA PATCH_EPOCHS PATCH_EVAL_DATA PATCH_EVAL_LABEL
+unset PATCH_CHECKPOINT_INTERVAL PATCH_SAVE_OPTIMIZER_STATE
 ```
 
-Continue only if target loss falls and generated valid-diff/file metrics on
-those same 16 rows improve materially. This is a trainer sanity check, not a
-generalization result.
+Continue only if target loss falls and generated structural-validity, file,
+exact-patch, and patch-similarity metrics on those same 16 rows improve
+materially. Structural validity must verify hunk line counts; a header plus an
+`@@` marker alone is not sufficient. Manually inspect generations for repetition
+or malformed hunks. This is a trainer sanity check, not a generalization result.
 
 Select LR within each scope using, in order: dev executable resolved rate when
 available; valid-diff and file-recall proxy; HumanEval retention. Reject any
@@ -226,21 +241,22 @@ Never use final-50 feedback for selection.
 
 ## 9. Matched one-pass patch-v1 main runs
 
-After wrapper normalization and rebuild, compute the maximum complete one-pass
-optimizer steps as `floor(manifest.packed_tokens.train / 16,384)`, then confirm
-that count with `check_training_budget.py`. Use the same confirmed count for
-both scopes. Do not repeat a hidden prefix merely to round the budget to 5M:
+The normalized rebuild contains 4,650,846 packed train tokens, supporting 283
+complete 16,384-token optimizer steps (4,636,672 nominal tokens). Confirm this
+count with `check_training_budget.py` after packing, then use the same confirmed
+count for both scopes. Do not repeat a hidden prefix merely to round the budget
+to 5M:
 
 ```bash
 export PATCH_SCOPE=low
 export PATCH_LR=3e-5              # replace with selected low LR
-export PATCH_MAX_STEPS=<confirmed_one_pass_steps>
+export PATCH_MAX_STEPS=283
 export PATCH_RUN_NAME=patch_main_low
 bash downstream/run.sh patch-train
 
 export PATCH_SCOPE=all
 export PATCH_LR=1e-5              # replace with selected full LR
-export PATCH_MAX_STEPS=<confirmed_one_pass_steps>
+export PATCH_MAX_STEPS=283
 export PATCH_RUN_NAME=patch_main_full
 bash downstream/run.sh patch-train
 ```

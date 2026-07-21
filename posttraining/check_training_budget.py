@@ -5,9 +5,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
+
+# Allow direct execution as `python posttraining/check_training_budget.py`.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from multipack_sampler import MultipackDistributedBatchSampler
 

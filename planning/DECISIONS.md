@@ -372,6 +372,11 @@ step report. Retain 1M-token pilots. Do not repeat a prefix of the dataset solel
 to reach the earlier round 5M target. Freeze the exact step count only after the
 wrapper-free manifest exists.
 
+**Resolved count:** The normalized rebuild contains 4,650,846 packed train
+tokens, so the nominal one-pass ceiling is 283 complete steps or 4,636,672
+tokens. The prepared multipack sampler must still report at least 283 before
+this becomes the executed budget.
+
 **Reason:** The accepted train split contains 4,652,937 packed tokens. Quietly
 repeating about 7.5% of the data changes exposure and ordering for no scientific
 benefit. A matched one-pass low/full comparison is simpler to reproduce and

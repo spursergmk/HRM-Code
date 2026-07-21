@@ -603,3 +603,71 @@
 - Marked the initial build superseded, normalized source targets before
   validation/storage, and added an XML-wrapper regression test.
 - Required a clean rebuild and new hashes before prepare or training.
+
+## 2026-07-22 - Normalized patch-SFT rebuild passed
+
+- Reprocessed all 18,817 rows after raw-diff normalization and accepted 1,344
+  train plus 185 internal-dev examples with new hashes.
+- Confirmed no train/dev overlap, test split use, or test-patch use.
+- Re-froze the nominal matched one-pass budget at 283 complete steps pending
+  sampler confirmation after prepare.
+- Ignored `downstream/config.env` to prevent accidental local-config commits.
+
+## 2026-07-22 - Correct wrapper validation semantics
+
+- Corrected an overly broad manual assertion that rejected any triple-backtick
+  substring, even when a valid diff legitimately edits Markdown fences.
+- Restricted the wrapper check to standalone, unprefixed XML/Markdown wrapper
+  lines while retaining the required `diff --git` start contract.
+
+## 2026-07-22 - Patch binary preparation passed
+
+- Prepared 1,344 normalized patch samples into a 4,651,010-token binary epoch
+  with maximum sample length exactly 4,096.
+- Diagnosed the budget-check failure as a direct-script Python path issue, not a
+  missing PyPI dependency; `multipack_sampler.py` is repository-local.
+- Made `check_training_budget.py` robust to direct invocation and documented the
+  small manifest-versus-prepared newline accounting difference.
+
+## 2026-07-22 - Patch-SFT sampler budget passed
+
+- Confirmed 335 available optimizer steps, accumulation 4, and maximum post-
+  shift sample length 4,095 for the normalized one-epoch data.
+- Finalized the matched low/full main budget at 283 steps.
+- Added a same-16-example pre-training generation baseline to the overfit gate.
+
+## 2026-07-22 - Bound overfit checkpoint disk usage
+
+- Diagnosed a 27/50-step overfit failure as repeated full DCP writes at every
+  tiny-data epoch, with the ninth checkpoint failing during serialization.
+- Added configurable checkpoint interval and optimizer-state retention to the
+  patch trainer.
+- Set the 16-row gate to one epoch-17 weights-only checkpoint; intermediate
+  failed checkpoints are disposable after logs/config evidence is preserved.
+
+## 2026-07-22 - Overfit disk root cause confirmed
+
+- Measured eight complete 4.5G epoch checkpoints plus a 1.3G corrupt ninth
+  write, totaling 37G and leaving the 80G volume at 100% with 3.2M free.
+- Confirmed checkpoint frequency, not training compute, as the failure cause.
+- Authorized exact cleanup of the reproducible failed-overfit checkpoint root
+  before a single-checkpoint rerun.
+
+## 2026-07-22 - Patch overfit training completed
+
+- Completed the 16-example low-scope sanity run at 50 optimizer steps in 4m47s
+  with one planned epoch-17 checkpoint.
+- Observed final logged target-token loss 0.24249 and accuracy 0.95182 across
+  490,733,568 trainable parameters (41.49% of the model).
+- Kept the gate provisional pending checkpoint reload and before/after generated
+  valid-diff/file-recall metrics; exact-sequence accuracy remained zero as
+  expected for long patches.
+
+## 2026-07-22 - Reject superficial diff false positives
+
+- Manual inspection showed repetitive, malformed generated hunks despite 1.0
+  header/file proxy scores on the 16 training examples.
+- Strengthened unified-diff validation with hunk-header, body-prefix, and old/new
+  line-count checks.
+- Added exact-patch and mean patch-similarity metrics and kept the overfit gate
+  failed pending re-evaluation; no pilot is authorized from file recall alone.

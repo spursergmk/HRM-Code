@@ -49,3 +49,42 @@ Targets must be normalized to begin exactly with `diff --git` and contain no
 opening/closing XML or Markdown wrapper. The builder and regression tests were
 updated accordingly. Replace all counts, hashes, and the exact one-pass step
 budget with the rebuilt manifest before training.
+
+## Normalized rebuild — accepted
+
+The wrapper-free rebuild completed over all 18,817 source rows and passed:
+
+- accepted train/dev: 1,344 / 185;
+- packed train/dev tokens: 4,650,846 / 636,860;
+- supervised response train/dev tokens: 521,212 / 68,413;
+- train/dev instance overlap: 0;
+- test split/test patch used: false / false;
+- train SHA-256:
+  `e55e67bfa40fb02ca99fe39abeeee3df40db311c4b4de7e6e2aa650c03af8dcb`;
+- dev SHA-256:
+  `67149d82abd291fced269178a4b16b35910782282ff6577266cf69df4b97b670`;
+- inspection SHA-256:
+  `7a379d8cb43fcd9fb41bc5b222252f9feac64bae18f40769282f84841a4da73e`.
+
+The rejection profile is 9,829 missing-gold-context, 6,861 target overflow,
+591 unextractable/empty patches, and 7 missing-hunk patches. The same short-
+patch/retrievable-file selection caveat remains. The nominal matched main
+budget is 283 complete steps, pending prepared-sampler confirmation.
+
+## Prepared binary data
+
+Preparation completed for 1,344 train samples and one epoch shuffle. The binary
+dataset contains 4,651,010 stored tokens, average sample length 3,460.6, maximum
+sample length 4,096, and `max_seq_len=4097`. This is a successful exact context
+gate. The 164-token difference from the builder's packed-token estimate is a
+tokenization/accounting edge around response newlines; the prepared binary
+total is authoritative for training and still yields the same nominal 283-step
+ceiling. Sampler availability remains to be checked after fixing the direct-
+script import path.
+
+## Sampler budget gate
+
+The prepared sampler reports 1,343 micro-batches, gradient accumulation 4, and
+335 available optimizer steps in the single epoch. The requested matched main
+budget of 283 steps passes. Maximum post-shift sample length is 4,095. The 283-
+step one-pass main contract is therefore final.
