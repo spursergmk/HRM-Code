@@ -88,3 +88,17 @@ The prepared sampler reports 1,343 micro-batches, gradient accumulation 4, and
 335 available optimizer steps in the single epoch. The requested matched main
 budget of 283 steps passes. Maximum post-shift sample length is 4,095. The 283-
 step one-pass main contract is therefore final.
+
+## V2 whitespace corruption — superseded again
+
+The strict audit found 245/1,344 train and 29/185 dev targets with hunk count
+mismatches. Inspection of an upstream-human Conan patch showed the extractor's
+final `.strip()` had removed a legal trailing blank context line (a line whose
+diff prefix is one space). This changes hunk counts and corrupts applyability.
+The validator correctly exposed the corruption; it must not be relaxed.
+
+V2 JSON and prepared binaries must not be used for pilots. The extractor now
+removes only outer CR/LF characters and preserves semantic diff-prefix spaces.
+A V3 rebuild through the strict validator is required; accepted V3 gold targets
+must have 100% structural validity by construction. Counts, hashes, prepared
+tokens, and the exact main step budget must be frozen again from V3.

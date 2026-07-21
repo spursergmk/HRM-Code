@@ -234,6 +234,12 @@ materially. Structural validity must verify hunk line counts; a header plus an
 `@@` marker alone is not sufficient. Manually inspect generations for repetition
 or malformed hunks. This is a trainer sanity check, not a generalization result.
 
+If low scope reaches correct file targeting but zero structural validity, run a
+matched 50-step full-scope overfit from the same start before increasing the
+step budget. This isolates trainable scope from optimization duration. Do not
+start pilots unless at least one scope produces structurally valid, manually
+plausible diffs; file recall alone is insufficient.
+
 Select LR within each scope using, in order: dev executable resolved rate when
 available; valid-diff and file-recall proxy; HumanEval retention. Reject any
 candidate with invalid output collapse or a material HumanEval regression.

@@ -41,6 +41,22 @@ diff --git a/src/a.py b/src/a.py
         self.assertTrue(valid, failures)
         self.assertEqual(paths, ["src/a.py"])
 
+    def test_extract_preserves_final_blank_context_line(self):
+        wrapped = (
+            "<patch>\n"
+            "diff --git a/a.py b/a.py\n"
+            "--- a/a.py\n"
+            "+++ b/a.py\n"
+            "@@ -1,2 +1,2 @@\n"
+            " unchanged\n"
+            + " \n"
+            + "</patch>\n"
+        )
+        patch = extract_unified_diff(wrapped)
+        self.assertTrue(patch.endswith("\n \n"))
+        valid, failures, _ = validate_unified_diff(patch)
+        self.assertTrue(valid, failures)
+
     def test_rejects_non_diff(self):
         valid, failures, _ = validate_unified_diff("print('hello')")
         self.assertFalse(valid)

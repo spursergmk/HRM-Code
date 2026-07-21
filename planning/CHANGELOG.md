@@ -671,3 +671,30 @@
   line-count checks.
 - Added exact-patch and mean patch-similarity metrics and kept the overfit gate
   failed pending re-evaluation; no pilot is authorized from file recall alone.
+
+## 2026-07-22 - Low-scope patch overfit fails structural gate
+
+- Strict re-evaluation measured file recall/exact file set 1.0 and mean gold-
+  patch similarity 0.27956, but zero structurally valid or exact patches.
+- Classified the run as learned task/file targeting without usable patch syntax.
+- Chose a matched full-scope 50-step overfit as the next diagnostic before any
+  longer low run or 1M-token pilot.
+
+## 2026-07-22 - Full-scope patch overfit passes
+
+- Completed the matched full-50 run with final logged loss 0.00792 and training
+  token/exact accuracy 1.0.
+- Generated 13/16 exact gold patches, mean similarity 0.85774, and 12/16
+  structurally valid diffs, strongly separating full from low scope.
+- Flagged the one-sample exact-versus-validator inconsistency for gold-format
+  audit before pilot selection; no executable/generalization claim was made.
+
+## 2026-07-22 - Preserve trailing diff context whitespace
+
+- Full gold audit found hunk mismatches in 245/1,344 train and 29/185 dev
+  targets and traced them to extractor `.strip()` removing a final one-space
+  context line.
+- Kept the strict validator, fixed extraction to strip CR/LF only, and added a
+  trailing-blank-context regression test.
+- Superseded V2 JSON/binaries and required a V3 strict-valid rebuild before any
+  pilot; retained overfit only as trainer-scope diagnostic evidence.
