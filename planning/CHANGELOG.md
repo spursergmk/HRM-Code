@@ -724,3 +724,5 @@
 - Added manifest SHA256 and disk gates; pilot checkpoints are removed only after
   patch-dev and HumanEval evidence exist.
 - Kept final-50 and official executable scoring outside unattended selection.
+- Documented non-destructive rebase handling when the GitHub `main` branch has
+  advanced before publishing the runner.
