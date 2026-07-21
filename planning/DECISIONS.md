@@ -281,3 +281,84 @@ examples per control, and refuse to overwrite existing main checkpoints.
 not create partial data and weak evaluation data cannot silently advance into
 expensive training. Automatic cleanup must remain limited to reproducible
 post-training intermediates.
+
+### D021: Separate SWE-bench control and execution planes under 80G
+
+**Decision:** Keep inference, manifests, post-training data, predictions, and
+compact results on the 80G instance, but use the official cloud execution path
+for Docker-based repository tests. Freeze a disjoint 20-instance development
+set and a deterministic, repository-stratified 50-instance final 4K-compatible
+subset. Report it as `SWE-bench-Lite-4K-50`, not as the official Lite score.
+
+**Reason:** The official local harness recommends more storage than the entire
+instance disk, and containerized providers may also deny nested Docker. A
+control/execution split retains reproducible official grading while preserving
+space for weights and matched patch-SFT experiments.
+
+### D022: Patch SFT follows the frozen executable contract
+
+**Decision:** Preserve localization as P0, then add a P1 target-only SFT stage
+whose outputs are complete unified diffs. Compare low-only and full-model patch
+adaptation from the selected localization checkpoint using the same 4K data and
+evaluation manifests. Defer GRPO/RLVR and context extension.
+
+**Reason:** The official harness scores patches, not file lists. A valid/apply
+gate must precede expensive main runs, and executable rewards are not reliable
+until patch generation itself is stable.
+
+### D023: Self-owned Transformer-CoT rescue baseline
+
+**Decision:** Independently prepare Qwen2.5-Coder-1.5B-Instruct as the frozen
+practical CoT baseline and, after HRM GPU work finishes, full-SFT it on the same
+canonical P0 localization rows with its native tokenizer. Treat same-corpus
+151.6M-token Transformer CPT as optional rather than the rescue critical path.
+
+**Reason:** A mature, standard-Transformers, Apache-2.0 model minimizes the risk
+that a teammate delay leaves the proposal without a runnable CoT baseline. Its
+different pretraining and larger size are disclosed, so it cannot support a
+pure architecture claim; a random 1B control would not become useful under the
+remaining data/time budget.
+
+### D024: OLMo 2 1B Instruct for matched Transformer CPT
+
+**Decision:** Use `allenai/OLMo-2-0425-1B-Instruct` for the explicitly required
+same-scale continuation-pretraining workstream. Retokenize the same canonical
+97,580 accepted files, preserve the 4K context and one-pass exposure, pilot
+`1e-5`/`2e-5` for 10M native tokens each, then gate the complete pass on code
+learning, instruction retention, throughput, and 20G free-space reserve.
+
+**Reason:** OLMo is close in scale, natively 4K, Apache-2.0, standard
+Transformers-compatible, and accompanied by open training artifacts. Its
+instruction/RLVR start can serve CoT prompts before and after CPT. Qwen Coder
+remains a mature practical reference; OLMo provides the less code-specialized
+before/after adaptation comparison.
+
+### D025: Train OLMo on a dedicated instance and hand off verified artifacts
+
+**Decision:** Run OLMo native retokenization and CPT on a second GPU instance.
+Exchange immutable canonical input manifests through cloud storage, then upload
+one Hugging Face final model package and one latest exact-resume checkpoint with
+SHA256 manifests. The primary instance downloads into staging and validates
+hashes/load/generation before registration.
+
+**Reason:** This parallelizes the critical path without risking the active HRM
+process or duplicating incompatible HRM token IDs. Versioned, atomic artifact
+handoff makes the result reproducible and prevents partial cloud transfers from
+being mistaken for usable checkpoints.
+
+### D026: Freeze functional evaluation before patch SFT
+
+**Decision:** Use the pinned official OpenAI HumanEval evaluator for one-sample
+temperature-zero pass@1, and freeze disjoint 20-development/50-final
+4K-compatible subsets from SWE-bench Lite before model comparison. Keep model
+generation and compact artifacts on the 80G GPU instance; run the official
+SWE-bench Docker harness on a separate >=120G execution host or supported cloud
+path. Train patch-SFT only on the retrieval dataset's train split, compare low
+and full scopes from the identical localization-low start, and never use the
+final 50 for selection.
+
+**Reason:** Executable evaluation is the missing evidence between token/local-
+ization metrics and repository repair. Freezing the manifests and separating
+the execution plane makes the result reproducible under the disk limit, while
+the shared initialization and test firewall preserve a meaningful controlled
+comparison.

@@ -17,7 +17,7 @@
 | A1 | HRM-Text-1B | Current private code pilot | 151.6M, one pass with disclosed 50M weights-only recovery | 4K | Final: loss 0.98546, accuracy 0.79300 over the same 296 batches; 50M: loss 1.03827, accuracy 0.78514 | Complete; functional evaluation pending |
 | A2 | Selected A1 checkpoint | Long-code mixture | TBD | 8K | Long-context candidate | Planned |
 | A3 | Selected A2 checkpoint | Long-code mixture | TBD | 16K | 13K-RAG-capable candidate | Planned |
-| A4 | Teammate-selected 1-1.6B Transformer-start | Same accepted code manifest | Pilot, then up to 151.6M | 4K | One loadable CoT-capable Transformer-Code model | Assigned; model choice open |
+| A4 | OLMo-2-0425-1B-Instruct Transformer-start | Same 97,580 accepted files; native retokenization | 10M LR pilots, then one raw-file pass | 4K | Self-owned CoT-capable Transformer-Code model | Planned; starter selected |
 
 A1 proceeds only if A0-D passes. A2 and A3 proceed only if the preceding
 capability gate justifies their cost.
@@ -31,7 +31,7 @@ The 100-step pilot is not an A1 result; it established pipeline feasibility.
 | B1 | HRM-Code 50M milestone | Same aggregate held-out code LM | Loss 1.03827; accuracy 0.78514; 296 batches | Intermediate CPT result | Complete |
 | B2 | HRM-Code final | Same aggregate held-out code LM | Loss 0.98546; accuracy 0.79300; 296 batches | Final CPT result; +8.27 accuracy points and -0.74914 loss vs B0 | Complete |
 | B1 | HRM-Code candidate(s) | Same held-out code LM | Loss, next-token accuracy | Select stable checkpoint | Planned |
-| B2 | HRM-Code candidate(s) | HumanEval | pass@1 | Function-generation gate | Planned |
+| B3 | HRM-Code CPT and localization variants | HumanEval, 164 tasks, temperature 0, one sample | pass@1 | Function-generation and retention gate | Ready; official pinned evaluator implemented |
 | B4 | Long-context candidate | Retrieval/localization probe | Recall@k, MRR | Context-use gate | Planned |
 
 ## Phase C: Proposal experiment matrix
@@ -43,18 +43,22 @@ The 100-step pilot is not an A1 result; it established pipeline feasibility.
 | C2 / PT-L | Final HRM-Code | Low-level only, 5M packed-token initial budget | Same serialized conditions | Primary H3 treatment | Required | Required | Implemented; awaiting G0-G4 |
 | C3 / PT-F | Final HRM-Code | Full model, matched budget | Same serialized conditions | Adaptation baseline | Required | Required | Implemented; awaiting G0-G4 |
 | C4 / PT-H | Final HRM-Code | High-level only, matched budget | Same serialized conditions | Module diagnostic | Required | Required | Implemented; awaiting PT-L/PT-F |
+| C5 / T0 | Qwen2.5-Coder-1.5B-Instruct | Frozen direct and CoT prompts | Same 4K serialized conditions | Self-owned practical Transformer reference | Required | Required | Planned; rescue baseline |
+| C6 / T1 | Same Qwen start | Full SFT, 5M packed-token target after pilot | Same canonical P0 rows, native tokenizer | Trained Transformer comparator | Required | Required | Planned; conditional on gates |
 
 ## Phase D: Downstream repository repair
 
 | ID | Retriever | Reader/generator | Benchmark | Metric | Status |
 |---|---|---|---|---|---|
-| D0 | Fixed BM25 | CoT baseline | SWE-bench subset | resolve rate | Planned |
-| D1 | Fixed BM25 | Frozen HRM-Code | Same subset | resolve rate | Planned |
-| D2 | Fixed BM25 | Low-level-adapted HRM | Same subset | resolve rate | Planned |
+| D0 | Fixed local BM25 | Transformer comparator | Frozen dev20/final50 | resolve rate | Planned; comparator pending |
+| D1 | Fixed local BM25 | HRM-Code CPT/localization variants | Frozen dev20/final50 | resolve rate | Ready; generation adapter and harness runner implemented |
+| D2 | Fixed local BM25 | Patch-SFT low | Same frozen sets | resolve rate plus HumanEval retention | Ready; 1M pilot then 5M main specified |
+| D3 | Fixed local BM25 | Patch-SFT full | Same frozen sets | resolve rate plus HumanEval retention | Ready; matched start/data/token budget |
 
 The same retrieved context, patch format, sampling budget, and test harness must
-be used for D0-D2. A small development subset should validate the pipeline; the
+be used for D0-D3. A small development subset should validate the pipeline; the
 held-out final subset must not be used for prompt or hyperparameter tuning.
+The reported name is `SWE-bench-Lite-4K-50`, not the official full Lite score.
 
 ## Proposal-table mapping
 

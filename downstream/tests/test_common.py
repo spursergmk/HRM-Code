@@ -1,0 +1,49 @@
+import unittest
+
+from downstream.common import (
+    extract_unified_diff,
+    select_stratified,
+    validate_unified_diff,
+)
+from downstream.generate_humaneval import clean_completion
+
+
+class CommonTests(unittest.TestCase):
+    def test_extract_and_validate_diff(self):
+        raw = """```diff
+diff --git a/pkg/a.py b/pkg/a.py
+--- a/pkg/a.py
++++ b/pkg/a.py
+@@ -1 +1 @@
+-old
++new
+```"""
+        patch = extract_unified_diff(raw)
+        valid, failures, paths = validate_unified_diff(patch)
+        self.assertTrue(valid, failures)
+        self.assertEqual(paths, ["pkg/a.py"])
+
+    def test_rejects_non_diff(self):
+        valid, failures, _ = validate_unified_diff("print('hello')")
+        self.assertFalse(valid)
+        self.assertIn("missing_diff_header", failures)
+
+    def test_stratified_sets_are_deterministic_and_capped(self):
+        rows = [
+            {"instance_id": f"id-{i}", "repo": f"repo-{i % 3}"}
+            for i in range(30)
+        ]
+        first = select_stratified(rows, count=6, per_repo_cap=2, seed=42)
+        second = select_stratified(rows, count=6, per_repo_cap=2, seed=42)
+        self.assertEqual(first, second)
+        counts = {}
+        for row in first:
+            counts[row["repo"]] = counts.get(row["repo"], 0) + 1
+        self.assertTrue(all(value <= 2 for value in counts.values()))
+
+    def test_humaneval_fence_cleanup(self):
+        self.assertEqual(clean_completion("def f():\n", "```python\n    return 1\n```"), "    return 1\n")
+
+
+if __name__ == "__main__":
+    unittest.main()

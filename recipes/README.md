@@ -27,3 +27,4 @@ the listed checks.
 | [`aggregate_validation.md`](aggregate_validation.md) | Approved; pending verification | Produce comparable dataset-level metrics for base and trained checkpoints |
 | [`hrm_code_151m_run.md`](hrm_code_151m_run.md) | Implemented; pending GPU verification | Run the gated 151.6M-token CPT experiment |
 | [`posttraining_localization_sft.md`](posttraining_localization_sft.md) | Implemented; pending GPU verification | Run the retrieval-grounded Low/Full/High SFT matrix |
+| [`humaneval_swebench_patch_sft.md`](humaneval_swebench_patch_sft.md) | Implemented; pending GPU/harness verification | Run HumanEval, the frozen 4K SWE-bench subset, and matched patch-SFT |

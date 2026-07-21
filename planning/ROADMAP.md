@@ -88,11 +88,54 @@ all model variants.
 Exit gate: the H3 claim is supported, rejected, or explicitly inconclusive
 according to predefined criteria.
 
+Short-sprint closure requires matched Frozen/Low/Full/High localization results,
+paired noise/ablation analysis, the declared retention check, and archived
+predictions. A clean-dev win by Low alone is insufficient. If the external
+SWE-bench harness is unavailable, close this phase explicitly as a component-
+level localization study and do not claim end-to-end repository repair or
+reasoning non-degradation beyond the benchmarks actually run.
+
 ## Phase 5: Downstream SWE-bench validation
 
 - Validate patches on a development subset.
 - Freeze prompts and decoding settings.
 - Evaluate the held-out subset and populate the proposal's code-RAG table.
+
+This phase is an external-validity extension and remains required for any
+SWE-bench resolve-rate claim. Its absence does not invalidate the controlled
+localization experiment, but materially narrows the project conclusion.
+
+For the four-day integration window, keep the validated 4K model fixed. First
+bring up the official harness on separate storage/cloud compute, verify one gold
+patch, freeze a small development instance manifest, and implement the
+prediction JSONL adapter. Patch generation is a distinct model/agent workstream:
+the current localization checkpoint returns file paths and cannot be scored as
+a resolving patch without a subsequent patch generator. Treat 6K/8K context as
+an isolated feasibility branch only after the 4K result is archived.
+
+The accepted constrained implementation is specified in
+`SWEBENCH_80G_PLAN.md`: cloud-executed official grading, local inference under a
+20G free-space reserve, a 20-instance development manifest, and one frozen
+50-instance final evaluation after patch-SFT model selection.
+
+The runnable implementation and accepted gates are now in
+`../downstream/README.md` and
+`../recipes/humaneval_swebench_patch_sft.md`. The immediate order is: freeze
+manifests, score HumanEval baselines, pass one official SWE-bench gold smoke,
+score the frozen dev set, build train-only patch data, run low/full pilots and
+main SFT, then consume the final 50 once.
+
+In parallel, prepare the self-owned Transformer rescue specified in
+`TRANSFORMER_COT_RESCUE_PLAN.md`. CPU-side adapter/data work may proceed while
+HRM runs, but Qwen GPU evaluation/training begins only after the current HRM
+process and checkpoints are complete. The frozen practical baseline is
+mandatory; trained Transformer P0/P1 variants are gated extensions.
+
+The matched continuation-pretraining branch is now separately fixed to OLMo 2
+1B Instruct in `TRANSFORMER_CPT_OLMO_PLAN.md`. Data/tokenization engineering may
+run during the HRM wait, but its 10M-token pilots and full one-pass CPT start
+only after the active HRM process is complete and required artifacts are
+protected.
 
 ## Phase 6: Longer-term extensions
 

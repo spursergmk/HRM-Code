@@ -33,6 +33,12 @@ pretraining and post-training data differ from HRM-Code. Both should eventually
 be reported, but only the practical baseline is required immediately for the
 proposal table.
 
+The self-owned implementation now assigns these roles explicitly:
+
+- practical mature reference: `Qwen/Qwen2.5-Coder-1.5B-Instruct`;
+- same-scale continuation-pretraining starter:
+  `allenai/OLMo-2-0425-1B-Instruct`.
+
 ## Candidate criteria
 
 1. Open weights and an acceptable model license.
@@ -52,12 +58,22 @@ proposal table.
 | `Qwen/Qwen2.5-Coder-1.5B-Instruct` | 1.54B; 32K | Strong code instruction model; Apache-2.0; longer context | Roughly 30% larger than HRM and stronger post-training advantage |
 | `bigcode/starcoder2-3b` | 3B; 16K | Open code model and documented training | Too large and not instruction-tuned; poor primary CoT match |
 
-## Provisional recommendation
+## Time-boxed self-owned recommendation
 
-Use `deepseek-ai/deepseek-coder-1.3b-instruct` as the primary practical CoT
-candidate and Qwen2.5-Coder-1.5B-Instruct as a backup if loading, licensing, or
-prompt-following checks fail. Do not call the choice final until both pass the
-same small adapter smoke test.
+Use `Qwen/Qwen2.5-Coder-1.5B-Instruct` as the primary self-owned rescue baseline
+because its standard Transformers support and Apache-2.0 license reduce
+four-day integration and release risk. Keep
+`deepseek-ai/deepseek-coder-1.3b-instruct` as the closer-size teammate/backup
+candidate. The Qwen comparison must disclose its approximately 30% larger
+parameter count and mature code-specific post-training; it is a practical
+baseline, not an architecture-isolated control.
+
+For the user's explicitly required same-scale continuation-pretraining run,
+select `allenai/OLMo-2-0425-1B-Instruct`: it is closer to the HRM parameter
+scale, has an exact 4K native context, an Apache-2.0 license, standard
+Transformers support, and open base/SFT/DPO/RLVR lineage. Its before/after CPT
+comparison is the controlled Transformer workstream; Qwen remains the
+no-training practical fallback.
 
 ## CoT is an inference condition
 
@@ -96,4 +112,3 @@ Before freezing the baseline:
 - Qwen2.5 Coder model card:
   https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct
 - StarCoder2 model card: https://huggingface.co/bigcode/starcoder2-3b
-

@@ -1,5 +1,80 @@
 # Planning Changelog
 
+## 2026-07-21 - Dedicated OLMo training instance approved
+
+- Split OLMo CPT from the primary HRM/SWE-bench instance.
+- Defined canonical-data input handoff and native OLMo retokenization.
+- Defined separate final-model and exact-resume cloud packages with SHA256,
+  commit, data, config, environment, and token-accounting metadata.
+- Added staged download and load/generation verification before main-instance
+  use.
+
+## 2026-07-21 - OLMo starter selected for Transformer CPT
+
+- Selected OLMo 2 1B Instruct as the same-scale, native-4K, Apache-2.0
+  Transformer starter.
+- Separated it from the mature Qwen Coder practical baseline.
+- Defined same-file native retokenization, masked-target causal CPT, two 10M
+  learning-rate pilots, one-pass training, milestones, retention gates, and an
+  80G storage envelope.
+- Preserved difference-in-differences rather than raw cross-tokenizer loss as
+  the comparison logic.
+
+## 2026-07-21 - Self-owned Transformer-CoT rescue plan
+
+- Removed teammate delivery as the only route to a proposal-facing CoT model.
+- Selected Qwen2.5-Coder-1.5B-Instruct for the time-boxed self-owned practical
+  baseline and retained DeepSeek-Coder-1.3B-Instruct as teammate/backup.
+- Defined frozen direct/CoT inference, Qwen-native P0 SFT, and later shared P1
+  patch-SFT stages with explicit fairness and claim boundaries.
+- Deferred random-from-scratch and 151.6M-token matched Transformer CPT until
+  after the mandatory baseline and executable evaluation artifacts exist.
+
+## 2026-07-21 - P0 checkpoint dual-use boundary
+
+- Classified final localization checkpoints as immutable component-study
+  evidence and reusable weight initializations for P1 patch SFT.
+- Distinguished new-task warm-starting from exact optimizer-state resumption.
+- Required separate run names, outputs, manifests, and optimizers for P1.
+
+## 2026-07-21 - 80G SWE-bench and patch-SFT plan
+
+- Abandoned context extension for the short sprint.
+- Designed a local-control/cloud-execution SWE-bench architecture that avoids
+  storing Docker images on the 80G instance.
+- Defined a reproducible 20-development/50-final constrained evaluation with a
+  strict claim boundary and failure funnel.
+- Added a 4K complete-diff SFT contract and matched Low/Full patch-training
+  matrix with overfit, format, application, and retention gates.
+
+## 2026-07-21 - Internal clean-shard handoff recipe
+
+- Added a reproducible ZIP, integrity-check, and private-transfer procedure for
+  the 13 clean Parquet shards.
+- Prohibited committing the dataset archive to GitHub.
+- Carried forward the `unknown`-license restriction: internal team research
+  only until provenance and release review are complete.
+
+## 2026-07-21 - SWE-bench and context-extension dependency boundary
+
+- Separated model/agent patch inference from the official Docker evaluation
+  harness.
+- Recorded that the current 50G instances are unsuitable for a conventional
+  local SWE-bench harness cache and should use separate/cloud evaluation.
+- Kept context extension outside the four-day critical path while allowing an
+  isolated 6K/8K feasibility branch after the 4K artifacts are frozen.
+- Required any patch SFT data to match the frozen inference schema without
+  using held-out benchmark patches or results for training/model selection.
+
+## 2026-07-21 - Post-training closure boundary
+
+- Distinguished completion of localization SFT from completion of end-to-end
+  repository repair.
+- Required all matched model variants, controls, and retention checks before
+  treating H3 localization work as closed.
+- Recorded that a missing SWE-bench harness narrows the claim but does not
+  invalidate the internal component experiment.
+
 ## 2026-07-21 - Python 3.12 inference annotation repair
 
 - Corrected the inference generator annotation to provide yield, send, and
@@ -430,3 +505,37 @@
 - Rechecked GitHub CLI authentication after the user reported that connection was complete.
 - The configured `spursergmk` account is present, but its token is invalid.
 - Repository implementation and publication remain paused until `gh auth status` succeeds.
+
+## 2026-07-21 - Standalone OLMo-Code control repository
+
+- Completed an independent OLMo 2 1B continuation-pretraining repository using
+  the canonical StarCoderData-derived Parquet corpus.
+- Added native-token data construction, held-out bits-per-byte evaluation,
+  instruction-retention pilots, exact resume, 50M/100M checkpoints, verified
+  artifact packaging, cloud handoff, and an unattended launcher.
+- Added fail-closed dataset and disk gates plus a dedicated accepted recipe.
+- Kept GitHub publication manual because the local GitHub credential was not
+  usable from Codex.
+
+## 2026-07-21 - Localization post-training result audit
+
+- Confirmed the final gated pipeline completed after two repaired launcher
+  failures.
+- Recorded low-level adaptation as the clean-localization winner, high-level
+  adaptation as the retention winner, and full adaptation as the balanced
+  branch.
+- Classified H3 as preliminarily supported and documented why the current
+  retention proxy and small noise subsets do not establish reasoning retention
+  or SWE-bench patch-resolution ability.
+
+## 2026-07-21 - Functional evaluation and patch-SFT implementation
+
+- Implemented deterministic HumanEval generation and a pinned, restricted
+  official-evaluator container.
+- Implemented test-blind freezing of disjoint SWE-bench Lite 4K dev20/final50
+  manifests plus official prediction validation and harness entry points.
+- Implemented train-only, token-bounded unified-diff patch-SFT construction,
+  internal generation diagnostics, and a reusable matched low/full trainer.
+- Accepted a two-plane 80G storage design and prohibited final-50 feedback
+  during selection.
+- Added the complete executable recipe and recorded decision D026.

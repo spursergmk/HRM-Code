@@ -52,18 +52,19 @@ such a run would mainly compare two severely undertrained systems.
 
 ### B-controlled: same-CPT Transformer
 
-- Candidate family: a roughly 1-1.6B open Transformer checkpoint with general
-  instruction capability rather than an already code-specialized checkpoint.
+- Selected starter: `allenai/OLMo-2-0425-1B-Instruct`, a general 1B-class,
+  4K-context Transformer with open training artifacts and instruction/RLVR
+  behavior measurable before and after code CPT.
 - Evaluate its untouched starting checkpoint.
 - Continue training on the same accepted StarCoderData files and PrefixLM
   visible-prefix/target definition for the same declared budget.
 - Save 50M/100M/final milestones and run the same downstream protocol.
 - Compare improvement from each model's own start, not just raw endpoints.
 
-Candidate selection remains open. A general instruction model may retain CoT
-behavior but raw-code CPT may degrade instruction following; a base model is a
-cleaner CPT control but is not immediately a CoT reader. This trade-off must be
-tested on a small budget before the full run.
+The instruct start may lose instruction behavior during raw-code CPT, so two
+fixed 10M-token LR pilots must test retention before the full pass. The base
+OLMo checkpoint would be a cleaner LM control but would not immediately serve
+as the required CoT reader.
 
 ## Primary analysis
 
