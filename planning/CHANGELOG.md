@@ -1,5 +1,11 @@
 # Planning Changelog
 
+## 2026-07-21 - Python 3.12 inference annotation repair
+
+- Corrected the inference generator annotation to provide yield, send, and
+  return types, allowing the module to import under Python 3.12.
+- Preserved the validated build and prepared dataset for another resume run.
+
 ## 2026-07-21 - Overnight evaluation import and resume repair
 
 - Fixed repository-root Python imports for localization evaluation and frozen-
