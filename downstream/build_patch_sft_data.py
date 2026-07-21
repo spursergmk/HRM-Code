@@ -8,6 +8,7 @@ from collections import Counter
 from pathlib import Path
 
 from downstream.common import (
+    extract_unified_diff,
     make_patch_prompt,
     sha256_file,
     stable_key,
@@ -61,7 +62,8 @@ def main() -> None:
         source_rows += 1
         source = dict(raw)
         instance_id = str(source.get("instance_id", ""))
-        patch = str(source.get("patch", "") or "").strip()
+        raw_patch = str(source.get("patch", "") or "")
+        patch = extract_unified_diff(raw_patch)
         valid, failures, modified_paths = validate_unified_diff(patch)
         if not instance_id:
             rejects["missing_instance_id"] += 1

@@ -27,8 +27,12 @@ model_environment() {
   : "${EVAL_LABEL:?set EVAL_LABEL}"
   : "${EVAL_CHECKPOINT:?set EVAL_CHECKPOINT}"
   model_args=(--checkpoint "$EVAL_CHECKPOINT")
-  [[ -n "${EVAL_EPOCH:-}" ]] && model_args+=(--epoch "$EVAL_EPOCH")
-  [[ -n "${EVAL_WEIGHTS:-}" ]] && model_args+=(--weights "$EVAL_WEIGHTS")
+  if [[ -n "${EVAL_EPOCH:-}" ]]; then
+    model_args+=(--epoch "$EVAL_EPOCH")
+  fi
+  if [[ -n "${EVAL_WEIGHTS:-}" ]]; then
+    model_args+=(--weights "$EVAL_WEIGHTS")
+  fi
 }
 
 stage="${1:-}"

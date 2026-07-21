@@ -362,3 +362,17 @@ ization metrics and repository repair. Freezing the manifests and separating
 the execution plane makes the result reproducible under the disk limit, while
 the shared initialization and test firewall preserve a meaningful controlled
 comparison.
+
+### D027: Use one patch-v1 pass instead of padding to 5M tokens
+
+**Decision:** Set both low and full patch-SFT main runs to the maximum matched
+complete-step budget supported by one normalized, rebuilt patch-v1 train pass at
+global batch 16,384, subject to the prepared sampler's fail-closed available-
+step report. Retain 1M-token pilots. Do not repeat a prefix of the dataset solely
+to reach the earlier round 5M target. Freeze the exact step count only after the
+wrapper-free manifest exists.
+
+**Reason:** The accepted train split contains 4,652,937 packed tokens. Quietly
+repeating about 7.5% of the data changes exposure and ordering for no scientific
+benefit. A matched one-pass low/full comparison is simpler to reproduce and
+describe.

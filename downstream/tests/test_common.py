@@ -23,6 +23,24 @@ diff --git a/pkg/a.py b/pkg/a.py
         self.assertTrue(valid, failures)
         self.assertEqual(paths, ["pkg/a.py"])
 
+    def test_extract_strips_xml_patch_wrapper(self):
+        wrapped = """<patch>
+diff --git a/src/a.py b/src/a.py
+--- a/src/a.py
++++ b/src/a.py
+@@ -1 +1 @@
+-old
++new
+</patch>
+"""
+        patch = extract_unified_diff(wrapped)
+        self.assertTrue(patch.startswith("diff --git"))
+        self.assertNotIn("<patch>", patch)
+        self.assertNotIn("</patch>", patch)
+        valid, failures, paths = validate_unified_diff(patch)
+        self.assertTrue(valid, failures)
+        self.assertEqual(paths, ["src/a.py"])
+
     def test_rejects_non_diff(self):
         valid, failures, _ = validate_unified_diff("print('hello')")
         self.assertFalse(valid)

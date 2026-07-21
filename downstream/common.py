@@ -147,13 +147,20 @@ DIFF_HEADER = re.compile(r"(?m)^diff --git a/([^\n]+) b/([^\n]+)$")
 
 def extract_unified_diff(text: str) -> str:
     cleaned = text.strip()
+    xml_wrapper = re.search(r"<patch>\s*(.*?)\s*</patch>", cleaned, re.DOTALL)
+    if xml_wrapper:
+        cleaned = xml_wrapper.group(1).strip()
     fenced = re.search(r"```(?:diff|patch)?\s*(.*?)```", cleaned, re.DOTALL)
     if fenced:
         cleaned = fenced.group(1).strip()
     match = DIFF_START.search(cleaned)
     if not match:
         return ""
-    return cleaned[match.start():].strip() + "\n"
+    cleaned = cleaned[match.start():]
+    # Published exports may wrap patches in XML despite the desired raw-diff
+    # model contract. Never teach or emit the closing wrapper as patch content.
+    cleaned = cleaned.split("</patch>", 1)[0]
+    return cleaned.strip() + "\n"
 
 
 def validate_unified_diff(patch: str) -> tuple[bool, list[str], list[str]]:

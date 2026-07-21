@@ -539,3 +539,67 @@
 - Accepted a two-plane 80G storage design and prohibited final-50 feedback
   during selection.
 - Added the complete executable recipe and recorded decision D026.
+
+## 2026-07-21 - SWE-bench 4K manifests frozen
+
+- Passed all four downstream unit tests on the GPU instance.
+- Resolved the SWE-bench Lite dataset revision and found all 300 instances
+  eligible under the 4K/1,024-generation-token contract.
+- Frozen deterministic dev20/final50 manifests with recorded SHA-256 hashes and
+  no gold-dependent selection.
+- Reserved final50 for one-shot comparison and recorded the non-fatal invalid
+  `OMP_NUM_THREADS` warning.
+
+## 2026-07-21 - Repair silent downstream generation exit
+
+- Diagnosed empty HumanEval/SWE generation logs as a Bash `set -e` interaction:
+  the final false optional-weights test became the function's failure status.
+- Replaced short-circuit optional argument construction with explicit `if`
+  blocks so epoch-only and weights-only checkpoint modes both proceed.
+
+## 2026-07-21 - HRM-Code CPT HumanEval generation passed
+
+- Generated one deterministic completion for all 164 HumanEval tasks from the
+  final continuation-pretrained checkpoint.
+- Recorded zero prompt overflows under the 4K/512-token contract and pinned the
+  resolved dataset revision.
+- Kept generation success distinct from the pending official executable pass@1
+  score.
+
+## 2026-07-21 - Localization-low SWE dev baseline generated
+
+- Generated all 20 frozen dev predictions with zero prompt overflow and exact
+  manifest coverage.
+- Measured zero valid unified diffs, establishing a clean pre-patch-SFT format
+  baseline rather than an execution-harness failure.
+- Completed matched localization-low HumanEval generation for all 164 tasks;
+  official pass@1 remains pending.
+
+## 2026-07-21 - OLMo-Code full CPT completed
+
+- Audited a complete 109.65M packed-token, 3,926-step OLMo 2 1B continuation-
+  pretraining run using BF16 SDPA and the selected 2e-5 learning rate.
+- Confirmed monotonic but nearly saturated held-out improvements from 50M to
+  100M to final, with only about 0.01% additional gain after 100M.
+- Confirmed stable 3/4 instruction-probe retention and a verified 39-file final
+  artifact package.
+- Withheld a before/after capability claim pending recovery of the starting
+  baseline and shared HumanEval/SWE-bench execution.
+
+## 2026-07-21 - Patch-SFT dataset passed
+
+- Accepted 1,342 train and 185 internal-dev unified-diff examples from the
+  pinned retrieval dataset's train split with no test/test-patch use or split
+  overlap.
+- Recorded the strong short-patch/retrievable-file selection bias caused by the
+  4K/1,024-token contract.
+- Replaced the round 5M main target with a matched 283-step one-pass low/full
+  budget to avoid hidden repeated exposure.
+
+## 2026-07-21 - Patch target wrapper defect caught before training
+
+- Manual inspection found `<patch>...</patch>` wrappers in otherwise coherent
+  SWE-bench patch targets, contradicting the raw-unified-diff output contract.
+- Marked the initial build superseded, normalized source targets before
+  validation/storage, and added an XML-wrapper regression test.
+- Required a clean rebuild and new hashes before prepare or training.

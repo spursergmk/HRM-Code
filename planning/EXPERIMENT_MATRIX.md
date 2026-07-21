@@ -17,7 +17,7 @@
 | A1 | HRM-Text-1B | Current private code pilot | 151.6M, one pass with disclosed 50M weights-only recovery | 4K | Final: loss 0.98546, accuracy 0.79300 over the same 296 batches; 50M: loss 1.03827, accuracy 0.78514 | Complete; functional evaluation pending |
 | A2 | Selected A1 checkpoint | Long-code mixture | TBD | 8K | Long-context candidate | Planned |
 | A3 | Selected A2 checkpoint | Long-code mixture | TBD | 16K | 13K-RAG-capable candidate | Planned |
-| A4 | OLMo-2-0425-1B-Instruct Transformer-start | Same 97,580 accepted files; native retokenization | 10M LR pilots, then one raw-file pass | 4K | Self-owned CoT-capable Transformer-Code model | Planned; starter selected |
+| A4 | OLMo-2-0425-1B-Instruct Transformer-start | Same 97,580 accepted files; native retokenization | 10M LR pilots, then 109.65M packed-token one-pass run | 4K | Final PPL 2.46585, BPB 0.361084; verified 39-file package | Complete; baseline delta and shared functional evaluation pending |
 
 A1 proceeds only if A0-D passes. A2 and A3 proceed only if the preceding
 capability gate justifies their cost.
@@ -52,8 +52,8 @@ The 100-step pilot is not an A1 result; it established pipeline feasibility.
 |---|---|---|---|---|---|
 | D0 | Fixed local BM25 | Transformer comparator | Frozen dev20/final50 | resolve rate | Planned; comparator pending |
 | D1 | Fixed local BM25 | HRM-Code CPT/localization variants | Frozen dev20/final50 | resolve rate | Ready; generation adapter and harness runner implemented |
-| D2 | Fixed local BM25 | Patch-SFT low | Same frozen sets | resolve rate plus HumanEval retention | Ready; 1M pilot then 5M main specified |
-| D3 | Fixed local BM25 | Patch-SFT full | Same frozen sets | resolve rate plus HumanEval retention | Ready; matched start/data/token budget |
+| D2 | Fixed local BM25 | Patch-SFT low | Same frozen sets | resolve rate plus HumanEval retention | Rebuild required; 1M pilot then one-pass main |
+| D3 | Fixed local BM25 | Patch-SFT full | Same frozen sets | resolve rate plus HumanEval retention | Rebuild required; same start/data/one-pass budget |
 
 The same retrieved context, patch format, sampling budget, and test harness must
 be used for D0-D3. A small development subset should validate the pipeline; the

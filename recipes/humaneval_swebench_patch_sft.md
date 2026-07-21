@@ -224,20 +224,23 @@ available; valid-diff and file-recall proxy; HumanEval retention. Reject any
 candidate with invalid output collapse or a material HumanEval regression.
 Never use final-50 feedback for selection.
 
-## 9. Matched 5M-token main runs
+## 9. Matched one-pass patch-v1 main runs
 
-Use 306 optimizer steps (`ceil(5,000,000 / 16,384)`) with the selected LR:
+After wrapper normalization and rebuild, compute the maximum complete one-pass
+optimizer steps as `floor(manifest.packed_tokens.train / 16,384)`, then confirm
+that count with `check_training_budget.py`. Use the same confirmed count for
+both scopes. Do not repeat a hidden prefix merely to round the budget to 5M:
 
 ```bash
 export PATCH_SCOPE=low
 export PATCH_LR=3e-5              # replace with selected low LR
-export PATCH_MAX_STEPS=306
+export PATCH_MAX_STEPS=<confirmed_one_pass_steps>
 export PATCH_RUN_NAME=patch_main_low
 bash downstream/run.sh patch-train
 
 export PATCH_SCOPE=all
 export PATCH_LR=1e-5              # replace with selected full LR
-export PATCH_MAX_STEPS=306
+export PATCH_MAX_STEPS=<confirmed_one_pass_steps>
 export PATCH_RUN_NAME=patch_main_full
 bash downstream/run.sh patch-train
 ```
