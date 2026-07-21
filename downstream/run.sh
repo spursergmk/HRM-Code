@@ -88,10 +88,15 @@ case "$stage" in
       "$EVAL_LABEL-$split"
     ;;
   patch-build)
+    patch_build_args=()
+    if [[ "${PATCH_NO_STREAMING:-1}" == "1" ]]; then
+      patch_build_args+=(--no-streaming)
+    fi
     python downstream/build_patch_sft_data.py \
       --dataset "$SWE_RETRIEVAL_DATASET" \
       --revision "$SWE_RETRIEVAL_REVISION" \
-      --tokenizer "$HRM_TOKENIZER" --output "$PATCH_DATA_ROOT"
+      --tokenizer "$HRM_TOKENIZER" --output "$PATCH_DATA_ROOT" \
+      "${patch_build_args[@]}"
     ;;
   patch-prepare)
     mkdir -p "$PATCH_READY_DATA"
@@ -112,8 +117,11 @@ case "$stage" in
       --output "$DOWNSTREAM_RESULTS/patch_proxy/$PATCH_EVAL_LABEL" \
       --max-context 4096 --max-generation 1024 --batch-size 1
     ;;
+  patch-overnight)
+    exec bash downstream/overnight_patch_v3.sh
+    ;;
   *)
-    echo "usage: $0 {unit|manifests|humaneval|humaneval-score|swe-dev|swe-final|validate-dev|validate-final|swe-gold-smoke|swe-score-dev|swe-score-final|patch-build|patch-prepare|patch-train|patch-eval}" >&2
+    echo "usage: $0 {unit|manifests|humaneval|humaneval-score|swe-dev|swe-final|validate-dev|validate-final|swe-gold-smoke|swe-score-dev|swe-score-final|patch-build|patch-prepare|patch-train|patch-eval|patch-overnight}" >&2
     exit 2
     ;;
 esac

@@ -102,3 +102,25 @@ removes only outer CR/LF characters and preserves semantic diff-prefix spaces.
 A V3 rebuild through the strict validator is required; accepted V3 gold targets
 must have 100% structural validity by construction. Counts, hashes, prepared
 tokens, and the exact main step budget must be frozen again from V3.
+
+## V3 strict-valid rebuild — accepted
+
+V3 processed all 18,817 rows and passed a second independent strict audit:
+
+- accepted train/dev: 1,333 / 184;
+- strict-valid train/dev: 1,333 / 184 (100% / 100%);
+- estimated packed train/dev tokens: 4,613,218 / 633,484;
+- supervised response train/dev tokens: 517,384 / 68,110;
+- train/dev overlap: 0;
+- test split/test patch used: false / false;
+- train SHA-256:
+  `23acf5bc36460136dba49ad6c350d704ed31eed6626c39a5430e35f6ba951c59`;
+- dev SHA-256:
+  `c3cdf6b0257a4f62df611f48e148f09813615ef726334b4943cdb5096dfb40f2`;
+- inspection SHA-256:
+  `997c34705447f8bdf4041945195b1753187445745fb88751b7936d5ca136e109`.
+
+Rejections include 9,334 missing-gold-context, 6,489 target overflow, 591 empty
+patches, 877 hunk-count mismatch, 2 invalid hunk bodies, and 7 missing hunks.
+This is an intentionally strict and highly selected pilot distribution. The
+nominal main ceiling is now 281 steps, pending prepared-sampler confirmation.

@@ -52,8 +52,8 @@ The 100-step pilot is not an A1 result; it established pipeline feasibility.
 |---|---|---|---|---|---|
 | D0 | Fixed local BM25 | Transformer comparator | Frozen dev20/final50 | resolve rate | Planned; comparator pending |
 | D1 | Fixed local BM25 | HRM-Code CPT/localization variants | Frozen dev20/final50 | resolve rate | Ready; generation adapter and harness runner implemented |
-| D2 | Fixed local BM25 | Patch-SFT low | Same frozen sets | resolve rate plus HumanEval retention | Diagnostic complete; V2 whitespace-corrupted data superseded, pilot blocked |
-| D3 | Fixed local BM25 | Patch-SFT full | Same frozen sets | resolve rate plus HumanEval retention | Trainer sanity passed; V3 strict-valid rebuild required before pilot |
+| D2 | Fixed local BM25 | Patch-SFT low | Same frozen sets | resolve rate plus HumanEval retention | V3 strict data passed; low overfit remains negative diagnostic |
+| D3 | Fixed local BM25 | Patch-SFT full | Same frozen sets | resolve rate plus HumanEval retention | Trainer sanity and V3 strict data passed; fail-closed pilot/main runner ready |
 
 The same retrieved context, patch format, sampling budget, and test harness must
 be used for D0-D3. A small development subset should validate the pipeline; the

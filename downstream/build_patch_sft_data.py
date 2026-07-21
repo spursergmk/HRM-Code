@@ -36,6 +36,10 @@ def main() -> None:
     parser.add_argument("--minimum-train", type=int, default=200)
     parser.add_argument("--minimum-dev", type=int, default=20)
     parser.add_argument("--max-accepted", type=int)
+    parser.add_argument(
+        "--no-streaming", action="store_true",
+        help="Download/cache the bounded dataset before processing.",
+    )
     args = parser.parse_args()
     if args.source_split != "train":
         raise ValueError("patch SFT is restricted to the SWE-bench training split")
@@ -50,7 +54,7 @@ def main() -> None:
     tokenizer = Tokenizer.from_file(str(args.tokenizer))
     rows = load_dataset(
         args.dataset, split=args.source_split,
-        revision=args.revision, streaming=True,
+        revision=args.revision, streaming=not args.no_streaming,
     )
     accepted: dict[str, list[dict]] = {"train": [], "dev": []}
     rejects: Counter[str] = Counter()

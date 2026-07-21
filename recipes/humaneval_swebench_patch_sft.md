@@ -150,6 +150,12 @@ sed -n '1,3p' \
 bash downstream/run.sh patch-prepare
 ```
 
+For this bounded 18,817-row dataset, `PATCH_NO_STREAMING=1` is the accepted
+default: download/cache the pinned Parquet shards once, then rebuild locally.
+On repeated TLS failures, stop the single active builder, switch between the
+official and configured mirror endpoint, retain the partial cache, and rerun.
+Do not launch duplicate builders.
+
 Pass only if train >=200, dev >=20, train/dev instance overlap is zero,
 `test_split_used=false`, `test_patch_used=false`, every target is a valid
 unified diff, and each complete instruction/response is <=4,096 tokens. Check
@@ -247,22 +253,22 @@ Never use final-50 feedback for selection.
 
 ## 9. Matched one-pass patch-v1 main runs
 
-The normalized rebuild contains 4,650,846 packed train tokens, supporting 283
-complete 16,384-token optimizer steps (4,636,672 nominal tokens). Confirm this
-count with `check_training_budget.py` after packing, then use the same confirmed
-count for both scopes. Do not repeat a hidden prefix merely to round the budget
-to 5M:
+The strict-valid V3 rebuild contains 4,613,218 estimated packed train tokens,
+supporting 281 complete 16,384-token optimizer steps (4,603,904 nominal tokens).
+Confirm this count with `check_training_budget.py` after packing, then use the
+same confirmed count for both scopes. Do not repeat a hidden prefix merely to
+round the budget to 5M:
 
 ```bash
 export PATCH_SCOPE=low
 export PATCH_LR=3e-5              # replace with selected low LR
-export PATCH_MAX_STEPS=283
+export PATCH_MAX_STEPS=281
 export PATCH_RUN_NAME=patch_main_low
 bash downstream/run.sh patch-train
 
 export PATCH_SCOPE=all
 export PATCH_LR=1e-5              # replace with selected full LR
-export PATCH_MAX_STEPS=283
+export PATCH_MAX_STEPS=281
 export PATCH_RUN_NAME=patch_main_full
 bash downstream/run.sh patch-train
 ```
@@ -271,6 +277,34 @@ Evaluate both on the internal patch dev proxy, HumanEval, and the frozen
 20-instance SWE dev harness. Freeze one winner using dev resolved rate with
 HumanEval as a retention guardrail. Archive configuration, start-weight hash,
 data-manifest hash, predictions, and official harness logs.
+
+### Unattended V3 execution
+
+The short-project path now advances full scope only; failed low-scope overfit
+remains diagnostic evidence. This command performs strict data/hash validation,
+packing and the 281-step budget gate, frozen-dev baseline generation, 62-step
+full-scope pilots at `1e-5` and `3e-5`, automatic selection, one 281-step main
+run, HumanEval generation, and frozen SWE-dev generation/format validation:
+
+```bash
+bash downstream/run.sh patch-overnight
+```
+
+The runner is locked and fail-closed. It requires 18 GiB free before training,
+saves weights without optimizer state, deletes each pilot checkpoint only after
+patch-dev and HumanEval artifacts exist, and reuses safely completed output on
+rerun. It does **not** execute HumanEval, run the SWE-bench Docker harness,
+inspect final-50, or claim resolved rate. Monitor it with:
+
+```bash
+tail -F /root/autodl-tmp/results/hrm-code-downstream/overnight_patch_v3/overnight.log
+cat /root/autodl-tmp/results/hrm-code-downstream/overnight_patch_v3/status.tsv
+watch -n 5 nvidia-smi
+```
+
+Completion is recorded as `pipeline COMPLETE`. A `FAILED` line stops all later
+stages; inspect the preceding traceback, fix the cause, and rerun the same
+command. The main checkpoint is retained.
 
 ## 10. One-shot final comparison
 

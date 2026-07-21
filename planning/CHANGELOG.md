@@ -698,3 +698,29 @@
   trailing-blank-context regression test.
 - Superseded V2 JSON/binaries and required a V3 strict-valid rebuild before any
   pilot; retained overfit only as trainer-scope diagnostic evidence.
+
+## 2026-07-22 - Cache patch source instead of repeated streaming
+
+- Stopped repeated remote streaming after V3 stalled on TLS handshakes for the
+  fourth Parquet shard.
+- Added a non-streaming builder mode and made it the default for the bounded
+  18,817-row pinned dataset, allowing partial downloads and later rebuilds to
+  reuse the local Hugging Face cache.
+
+## 2026-07-22 - V3 patch data passes strict audit
+
+- Accepted 1,333 train and 184 dev examples with 100% strict structural
+  validity, no split overlap, and no test/test-patch use.
+- Frozen new V3 hashes and documented 877 additional hunk-count rejections as
+  part of the deliberately strict selected distribution.
+- Superseded the 283-step V2 budget with a nominal 281-step V3 one-pass budget,
+  pending prepared-sampler confirmation.
+
+## 2026-07-22 - Add fail-closed V3 overnight runner
+
+- Added a locked runner for V3 validation, preparation, sampler-budget checking,
+  frozen baseline evaluation, two full-scope pilots, LR selection, the 281-step
+  main run, and generation checks.
+- Added manifest SHA256 and disk gates; pilot checkpoints are removed only after
+  patch-dev and HumanEval evidence exist.
+- Kept final-50 and official executable scoring outside unattended selection.

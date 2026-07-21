@@ -377,7 +377,26 @@ tokens, so the nominal one-pass ceiling is 283 complete steps or 4,636,672
 tokens. The prepared multipack sampler must still report at least 283 before
 this becomes the executed budget.
 
+**V3 replacement:** After preserving trailing context whitespace and enforcing
+strict-valid targets, V3 contains 4,613,218 estimated packed train tokens. The
+new nominal ceiling is 281 complete steps or 4,603,904 tokens, pending V3
+prepared-sampler confirmation. This supersedes the V2 count above.
+
 **Reason:** The accepted train split contains 4,652,937 packed tokens. Quietly
 repeating about 7.5% of the data changes exposure and ordering for no scientific
 benefit. A matched one-pass low/full comparison is simpler to reproduce and
 describe.
+
+### D028: Advance full-scope patch SFT through a fail-closed V3 night run
+
+**Decision:** Treat low-scope patch adaptation as a negative diagnostic after
+its 16-example structural failure. On strict-valid V3, run two 62-step
+full-scope pilots (`1e-5`, `3e-5`), select only from the frozen internal dev
+proxy, and run one 281-step full-scope main model. Generate HumanEval retention
+artifacts and frozen SWE-dev predictions, but do not access final-50 or claim
+executable SWE-bench results during the unattended run.
+
+**Reason:** Full scope demonstrated that the trainer can learn exact valid
+patches, while low scope did not. Sequential pilots with immediate deletion of
+evaluated temporary checkpoints fit the 80G disk. Strict data/hash/budget/disk
+gates prevent a long unattended run from continuing after a broken prerequisite.
