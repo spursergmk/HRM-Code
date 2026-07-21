@@ -726,3 +726,6 @@
 - Kept final-50 and official executable scoring outside unattended selection.
 - Documented non-destructive rebase handling when the GitHub `main` branch has
   advanced before publishing the runner.
+- Corrected the publication refspec for work committed on
+  `codex/hrm-code-pretraining`: push current `HEAD` to remote `main` rather than
+  pushing the stale local `main` branch.
