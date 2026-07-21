@@ -139,6 +139,13 @@ source /root/autodl-tmp/hrm-code-env/bin/activate
 bash posttraining/overnight.sh
 ```
 
+After a failure that occurred only after successful `prepare`, continue without
+rebuilding the data:
+
+```bash
+bash posttraining/overnight.sh resume
+```
+
 The script retries a complete data rebuild across configured/mirror/official
 Hub endpoints, but never retries past a data-quality failure into training.
 Progress and terminal status are written to:

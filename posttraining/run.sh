@@ -36,6 +36,7 @@ source "$config_file"
 # shellcheck disable=SC1091
 source "$HRM_ENV/bin/activate"
 cd "$HRM_REPO"
+export PYTHONPATH="$HRM_REPO${PYTHONPATH:+:$PYTHONPATH}"
 export WANDB_MODE="${WANDB_MODE:-offline}"
 export PYTORCH_CUDA_ALLOC_CONF="${PYTORCH_CUDA_ALLOC_CONF:-expandable_segments:True}"
 export HF_ENDPOINT="${POST_HF_ENDPOINT_OVERRIDE:-${HF_ENDPOINT:-https://hf-mirror.com}}"

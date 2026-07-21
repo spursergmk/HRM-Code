@@ -102,3 +102,12 @@ gate stops the pipeline. It deletes only regenerated post-training data and
 ephemeral post-training checkpoints; it does not touch the base continuation-
 pretraining checkpoint. It also refuses to overwrite an existing `main_*`
 post-training checkpoint.
+
+If execution stopped after successful preparation, reuse the validated data:
+
+```bash
+bash posttraining/overnight.sh resume
+```
+
+Resume mode repeats preflight, unit tests, deep source-data validation, and
+prepared-data verification before entering frozen evaluation.

@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
+mode="${1:-fresh}"
+if [[ "$mode" != "fresh" && "$mode" != "resume" ]]; then
+  echo "usage: $0 [fresh|resume]" >&2
+  exit 2
+fi
+
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 config_file="${HRM_POSTTRAIN_CONFIG:-$script_dir/config.env}"
 if [[ ! -f "$config_file" ]]; then
@@ -74,29 +80,37 @@ fi
 
 run_stage preflight bash "$script_dir/run.sh" preflight
 run_stage unit bash "$script_dir/run.sh" unit
-reset_generated_data
-
-build_ok=0
-endpoints=("${HF_ENDPOINT:-https://hf-mirror.com}" "https://huggingface.co" "https://hf-mirror.com")
-for attempt in 1 2 3; do
-  endpoint="${endpoints[$((attempt - 1))]}"
-  record build "ATTEMPT=$attempt endpoint=$endpoint"
-  rm -rf -- "$POST_DATA_ROOT"
-  rm -f -- "$HRM_REPO/core"
-  if POST_HF_ENDPOINT_OVERRIDE="$endpoint" bash "$script_dir/run.sh" build; then
-    build_ok=1
-    record build "PASS attempt=$attempt"
-    break
+if [[ "$mode" == "fresh" ]]; then
+  reset_generated_data
+  build_ok=0
+  endpoints=("${HF_ENDPOINT:-https://hf-mirror.com}" "https://huggingface.co" "https://hf-mirror.com")
+  for attempt in 1 2 3; do
+    endpoint="${endpoints[$((attempt - 1))]}"
+    record build "ATTEMPT=$attempt endpoint=$endpoint"
+    rm -rf -- "$POST_DATA_ROOT"
+    rm -f -- "$HRM_REPO/core"
+    if POST_HF_ENDPOINT_OVERRIDE="$endpoint" bash "$script_dir/run.sh" build; then
+      build_ok=1
+      record build "PASS attempt=$attempt"
+      break
+    fi
+    record build "RETRY attempt=$attempt"
+    sleep $((attempt * 20))
+  done
+  if [[ "$build_ok" != "1" ]]; then
+    echo "data build failed after three complete attempts" >&2
+    exit 1
   fi
-  record build "RETRY attempt=$attempt"
-  sleep $((attempt * 20))
-done
-if [[ "$build_ok" != "1" ]]; then
-  echo "data build failed after three complete attempts" >&2
-  exit 1
+  run_stage prepare bash "$script_dir/run.sh" prepare
+else
+  run_stage validate_existing python "$script_dir/validate_localization_data.py" \
+    --data "$POST_DATA_ROOT" \
+    --minimum-train-tokens "${POST_MAIN_TOKENS:-5000000}" \
+    --minimum-dev 50 \
+    --minimum-control 10
+  run_stage verify_prepared python scripts/starcoder_pipeline/verify_hrm_data.py \
+    "$POST_READY_DATA" --epochs 1
 fi
-
-run_stage prepare bash "$script_dir/run.sh" prepare
 run_stage frozen bash "$script_dir/run.sh" frozen
 run_stage smoke bash "$script_dir/run.sh" smoke
 run_stage overfit bash "$script_dir/run.sh" overfit

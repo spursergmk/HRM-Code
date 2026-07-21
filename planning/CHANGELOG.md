@@ -1,5 +1,13 @@
 # Planning Changelog
 
+## 2026-07-21 - Overnight evaluation import and resume repair
+
+- Fixed repository-root Python imports for localization evaluation and frozen-
+  weight checks.
+- Added a validated resume mode that preserves completed build/prepare outputs.
+- Required resume mode to repeat data and prepared-artifact verification before
+  proceeding to GPU evaluation and training.
+
 ## 2026-07-21 - Control conditions changed to paired eligible subsets
 
 - Rejected the technically passing but scientifically weak build with only
