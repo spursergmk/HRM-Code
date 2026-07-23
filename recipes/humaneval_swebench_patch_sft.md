@@ -341,3 +341,45 @@ one final comparison is executed, and artifacts reproduce the table. Continue
 to GRPO/RLVR only later, after valid patch generation and isolated repository
 execution are stable. Its reward should combine apply/test outcomes with format
 guards on train-only instances; HumanEval and final-50 remain evaluation-only.
+
+## 12. HumanEval retention matrix after the V3 failure
+
+Generate one temperature-zero completion for every HumanEval task from the CPT,
+localization low/full/high, and patch-main checkpoints:
+
+```bash
+bash downstream/run.sh humaneval-matrix generate
+```
+
+Generated programs are untrusted. Never run them directly in the training
+environment. On a Docker-capable host, execute and summarize them with:
+
+```bash
+bash downstream/run.sh humaneval-matrix score
+python -m json.tool \
+  /root/autodl-tmp/results/hrm-code-downstream/humaneval/comparison.json
+```
+
+The scorer pins the evaluator, disables networking, uses a read-only root,
+drops capabilities, and records pass@1, image identity, and hashes. If the GPU
+host has no Docker daemon, transfer the compact HumanEval result directories and
+repository to a Docker host, then run
+`bash downstream/score_humaneval_matrix.sh /path/to/humaneval`; do not execute
+model code unsandboxed.
+
+## 13. Oracle-span repair pilot
+
+Only after HumanEval is frozen, derive a diagnostic dataset from patch train/dev
+without test data. Retain strict single-file, single-hunk examples whose target
+replacement is at most 256 tokens. Supply the issue, gold file, and exact old
+code span; supervise only the replacement plus the existing answer terminator:
+
+```bash
+bash downstream/run.sh oracle-pilot
+```
+
+The pilot compares the frozen localization-low start with 50-step low-scope
+(`3e-5`) and full-scope (`1e-5`) runs. It passes feasibility only if a candidate
+has nonzero exact replacements, or both less than 10% generation-limit hits and
+at least +0.05 similarity over frozen. This is an oracle conditional-edit
+diagnostic, not retrieval, patch-application, or SWE-bench evidence.

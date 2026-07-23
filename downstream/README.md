@@ -50,10 +50,25 @@ For a DCP weights directory, omit `EVAL_EPOCH` and set `EVAL_WEIGHTS` instead.
 See [`recipes/humaneval_swebench_patch_sft.md`](../recipes/humaneval_swebench_patch_sft.md)
 for the complete gates, model matrix, scoring, and patch-SFT commands.
 
+Run the complete deterministic HumanEval generation matrix on the GPU host:
+
+```bash
+bash downstream/run.sh humaneval-matrix generate
+```
+
+On a host with a working Docker daemon, execute and summarize it with:
+
+```bash
+bash downstream/run.sh humaneval-matrix score
+```
+
+After HumanEval is frozen, run the bounded diagnostic with
+`bash downstream/run.sh oracle-pilot`. Oracle-span supplies the gold edit span
+and is not a SWE-bench score.
+
 ## Safety and claim boundary
 
 Generated programs and repository tests are untrusted. Never execute either in
 the training environment without isolation. Internal valid-diff and file-recall
 metrics are debugging proxies; only the official executable harness produces a
 SWE-bench resolved rate.
-

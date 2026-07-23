@@ -58,7 +58,9 @@ resolved by implementation convenience.
 17. Which reasoning-retention suite and non-inferiority margin will test H3?
 18. How many random seeds are affordable for the main comparison?
 19. Should the primary H2 noise condition use fixed-token replacement (proposed)
-    or additive distractors? The choice must be frozen before evaluation.
+or additive distractors? The choice must be frozen before evaluation.
+19c. **Resolved by D029:** run HumanEval retention first, then one bounded
+oracle-span repair pilot; do not continue full-diff scaling.
 
 ## Storage and transfer
 

@@ -71,6 +71,14 @@ Therefore the defensible claim is that low-level adaptation improves held-out
 file localization while approximately preserving the original language-model
 validation proxy—not that reasoning ability has been proven intact.
 
+The later full-scope patch-SFT extension does not change that localization
+finding, but it narrows its interpretation. On 184 held-out patch examples the
+main model retained 0.9592 file recall yet produced zero strict-valid patches;
+84.2% of generations approached the 1,024-token limit. Thus file grounding is
+a supported intermediate capability, not evidence of end-to-end repair. The
+original H3 remains preliminary/inconclusive until a declared reasoning metric
+is executed; executable repair is a separate, currently unsupported extension.
+
 The near-zero final training losses show that the supervised task was fitted
 almost perfectly. Strong held-out scores reduce but do not eliminate concerns
 about task simplicity, answer leakage through paths/file markers, repository

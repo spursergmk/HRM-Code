@@ -729,3 +729,29 @@
 - Corrected the publication refspec for work committed on
   `codex/hrm-code-pretraining`: push current `HEAD` to remote `main` rather than
   pushing the stale local `main` branch.
+- Observed the unattended V3 run pass both pilots, automatic selection, cleanup,
+  and the 281-step main training; main patch-dev generation is in progress.
+- Clarified that pipeline completion closes patch-SFT development, not the full
+  experiment: executable HumanEval/SWE-bench scores and frozen comparisons are
+  still required for functional claims.
+- Recorded V3 pilot results: both full-scope LRs achieved roughly 0.96 file
+  recall but zero strict-valid and exact patches on 184 dev examples; `1e-5`
+  was selected only by its higher mean patch similarity (0.1395 vs 0.1336).
+- Recorded the 281-step V3 main result: file recall 0.9592, exact file set
+  0.9565, strict-valid/exact patch 0, and similarity 0.1275. Longer SFT did not
+  produce generalized patch syntax and underperformed the selected pilot proxy.
+- Raw main-dev inspection identified repetitive decoding and apparent
+  1024-token budget exhaustion: correct file/diff prefixes degrade into repeated
+  code blocks and invalid hunk counts. This is not a harmless validator artifact.
+- Quantified the failure: mean generation length 940.7 tokens, 155/184 (84.2%)
+  at least 1,000 tokens, 184/184 hunk-count mismatches, plus 10 invalid bodies
+  and four invalid headers. Non-termination is the dominant failure mode.
+- Scoped the H3 conclusion: strong support for retrieval-grounded file
+  localization, proxy-only evidence for capability retention, underpowered noise
+  controls, and no support for generalized or executable patch repair.
+- Proposed retaining HumanEval evaluation while replacing any further full-diff
+  training with, at most, one clearly labelled oracle-span replacement pilot;
+  recorded this as an open sprint decision rather than a revised confirmatory H3.
+- Accepted D029 and implemented a five-checkpoint HumanEval execution matrix
+  plus a bounded oracle-span dataset/evaluator and matched 50-step low/full
+  feasibility pilot. Both workflows are fail-closed and preserve claim limits.

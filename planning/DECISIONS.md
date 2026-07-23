@@ -400,3 +400,17 @@ executable SWE-bench results during the unattended run.
 patches, while low scope did not. Sequential pilots with immediate deletion of
 evaluated temporary checkpoints fit the 80G disk. Strict data/hash/budget/disk
 gates prevent a long unattended run from continuing after a broken prerequisite.
+
+### D029: Close full-diff scaling and run HumanEval before oracle-span rescue
+
+**Decision:** Preserve the failed V3 full-diff result and stop adding patch-SFT
+steps. Execute the frozen deterministic HumanEval matrix for CPT,
+localization-low/full/high, and patch-main. Then run one bounded oracle-span
+pilot comparing the frozen localization-low start with 50-step low- and
+full-scope adaptation. Do not call oracle-span results SWE-bench resolution.
+
+**Reason:** The main patch model exhausted its generation budget on 84.2% of
+held-out examples and produced no valid diff, so more identical training is not
+justified. HumanEval establishes retention first. Oracle-span removes retrieval,
+diff serialization, and hunk-count confounds so conditional edit generation and
+termination can be tested cheaply.

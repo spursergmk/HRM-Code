@@ -61,6 +61,9 @@ case "$stage" in
     bash downstream/run_humaneval_container.sh \
       "$DOWNSTREAM_RESULTS/humaneval/$EVAL_LABEL"
     ;;
+  humaneval-matrix)
+    exec bash downstream/humaneval_matrix.sh "${2:-all}"
+    ;;
   swe-dev|swe-final)
     model_environment
     split="${stage#swe-}"
@@ -120,8 +123,35 @@ case "$stage" in
   patch-overnight)
     exec bash downstream/overnight_patch_v3.sh
     ;;
+  oracle-build)
+    : "${ORACLE_DATA_ROOT:?set ORACLE_DATA_ROOT}"
+    python downstream/build_oracle_span_data.py \
+      --source "$PATCH_DATA_ROOT" --tokenizer "$HRM_TOKENIZER" \
+      --output "$ORACLE_DATA_ROOT" --max-response-tokens 256 --seed "${SWE_SEED:-42}"
+    ;;
+  oracle-prepare)
+    : "${ORACLE_DATA_ROOT:?}" "${ORACLE_READY_DATA:?}"
+    mkdir -p "$ORACLE_READY_DATA"
+    python scripts/prepare_sft_data.py \
+      --train "$ORACLE_DATA_ROOT/train.jsonl" --tokenizer "$HRM_TOKENIZER" \
+      --output "$ORACLE_READY_DATA" --epochs 1 --seed "${SWE_SEED:-42}" \
+      --context-size 4097
+    python scripts/starcoder_pipeline/verify_hrm_data.py "$ORACLE_READY_DATA" --epochs 1
+    ;;
+  oracle-eval)
+    model_environment
+    : "${ORACLE_DATA_ROOT:?}" "${ORACLE_EVAL_LABEL:=$EVAL_LABEL}"
+    python downstream/evaluate_oracle_span.py \
+      "${model_args[@]}" --data "${ORACLE_EVAL_DATA:-$ORACLE_DATA_ROOT/dev.jsonl}" \
+      --tokenizer "$HRM_TOKENIZER" \
+      --output "$DOWNSTREAM_RESULTS/oracle_span/$ORACLE_EVAL_LABEL" \
+      --max-context 4096 --max-generation 256 --batch-size 2
+    ;;
+  oracle-pilot)
+    exec bash downstream/oracle_span_pilot.sh
+    ;;
   *)
-    echo "usage: $0 {unit|manifests|humaneval|humaneval-score|swe-dev|swe-final|validate-dev|validate-final|swe-gold-smoke|swe-score-dev|swe-score-final|patch-build|patch-prepare|patch-train|patch-eval|patch-overnight}" >&2
+    echo "usage: $0 {unit|manifests|humaneval|humaneval-score|humaneval-matrix [generate|score|all]|swe-dev|swe-final|validate-dev|validate-final|swe-gold-smoke|swe-score-dev|swe-score-final|patch-build|patch-prepare|patch-train|patch-eval|patch-overnight|oracle-build|oracle-prepare|oracle-eval|oracle-pilot}" >&2
     exit 2
     ;;
 esac

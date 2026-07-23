@@ -6,6 +6,8 @@ from downstream.common import (
     validate_unified_diff,
 )
 from downstream.generate_humaneval import clean_completion
+from downstream.build_oracle_span_data import parse_single_hunk
+from downstream.evaluate_oracle_span import clean_replacement
 
 
 class CommonTests(unittest.TestCase):
@@ -90,6 +92,24 @@ diff --git a/src/a.py b/src/a.py
 
     def test_humaneval_fence_cleanup(self):
         self.assertEqual(clean_completion("def f():\n", "```python\n    return 1\n```"), "    return 1\n")
+
+    def test_oracle_single_hunk_replacement(self):
+        patch = """diff --git a/pkg/a.py b/pkg/a.py
+--- a/pkg/a.py
++++ b/pkg/a.py
+@@ -1,3 +1,3 @@
+ before
+-wrong()
++right()
+ after
+"""
+        path, old, new = parse_single_hunk(patch)
+        self.assertEqual(path, "pkg/a.py")
+        self.assertEqual(old, "before\nwrong()\nafter\n")
+        self.assertEqual(new, "before\nright()\nafter\n")
+
+    def test_oracle_fence_cleanup_preserves_indentation(self):
+        self.assertEqual(clean_replacement("```python\n    return 1\n```"), "    return 1\n")
 
 
 if __name__ == "__main__":
